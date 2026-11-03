@@ -1,5 +1,5 @@
 # Arquitetura do Sistema
-## Projeto Loja Inteligente
+## Projeto Khoda
 
 ## 1. Objetivo
 
@@ -291,7 +291,7 @@ a substituição desnecessária dos componentes existentes.
 
 Documento: 04-arquitetura.md
 
-Projeto: Loja Inteligente.
+Projeto: Khoda.
 
 Versão: 1.0.
 

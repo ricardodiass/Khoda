@@ -1,11 +1,11 @@
 # Requisitos Não Funcionais
-## Projeto Loja Inteligente
+## Projeto Khoda
 
 ## 1. Objetivo
 
 Este documento define os requisitos de qualidade, segurança,
 desempenho e confiabilidade que deverão orientar o desenvolvimento
-do Projeto Loja Inteligente.
+do Projeto Khoda.
 
 ## 2. Segurança
 
@@ -194,7 +194,7 @@ de produção for definida.
 
 Documento: 03-requisitos-nao-funcionais.md
 
-Projeto: Loja Inteligente.
+Projeto: Khoda.
 
 Versão: 1.0.
 

@@ -1,4 +1,4 @@
-# Projeto Loja Inteligente
+# Projeto Khoda
 
 Sistema web para criação e administração de uma loja virtual
 de roupas, tênis, acessórios e outros produtos.

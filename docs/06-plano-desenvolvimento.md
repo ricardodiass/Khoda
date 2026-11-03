@@ -1,11 +1,11 @@
 # Plano de Desenvolvimento
-## Projeto Loja Inteligente
+## Projeto Khoda
 
 ## 1. Objetivo
 
 Este documento define as etapas de desenvolvimento,
 as entregas previstas, as dependências e os critérios
-de conclusão do Projeto Loja Inteligente.
+de conclusão do Projeto Khoda.
 
 O desenvolvimento será incremental, com validação
 e testes antes da conclusão de cada etapa.
@@ -387,7 +387,7 @@ de implementação e validação.
 
 Documento: 06-plano-desenvolvimento.md
 
-Projeto: Loja Inteligente.
+Projeto: Khoda.
 
 Versão: 1.0.
 

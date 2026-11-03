@@ -1,5 +1,5 @@
 # Requisitos Funcionais
-## Projeto Loja Inteligente
+## Projeto Khoda
 
 ## 1. Objetivo
 
@@ -369,7 +369,7 @@ Uma funcionalidade somente será considerada concluída quando:
 
 Documento: 02-requisitos-funcionais.md
 
-Projeto: Loja Inteligente.
+Projeto: Khoda.
 
 Versão: 1.0.
 

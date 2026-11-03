@@ -1,10 +1,10 @@
 # Modelagem do Banco de Dados
-## Projeto Loja Inteligente
+## Projeto Khoda
 
 ## 1. Objetivo
 
 Este documento descreve a estrutura conceitual inicial do banco
-de dados do Projeto Loja Inteligente.
+de dados do Projeto Khoda.
 
 O banco utilizará PostgreSQL e será responsável por armazenar
 as informações comerciais, administrativas e operacionais da loja.
@@ -652,7 +652,7 @@ O Alembic controlará as migrações do banco de dados.
 
 Documento: 05-modelagem-banco.md
 
-Projeto: Loja Inteligente.
+Projeto: Khoda.
 
 Versão: 1.0.
 

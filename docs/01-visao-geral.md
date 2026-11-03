@@ -1,8 +1,8 @@
-# Projeto Loja Inteligente
+# Projeto Khoda
 
 ## 1. Visão geral
 
-O Projeto Loja Inteligente consiste no desenvolvimento de uma
+O Projeto Khoda consiste no desenvolvimento de uma
 aplicação web para criar e administrar uma loja virtual de roupas,
 tênis, acessórios e outros produtos.
 
@@ -132,7 +132,7 @@ para múltiplos lojistas não faz parte do escopo inicial.
 
 Fase atual: planejamento e preparação do ambiente.
 
-Nome técnico provisório: loja-inteligente.
+Nome técnico do pacote: khoda.
 
 Nome comercial: a definir.
 
@@ -140,7 +140,7 @@ Nome comercial: a definir.
 
 Documento: 01-visao-geral.md
 
-Projeto: Loja Inteligente.
+Projeto: Khoda.
 
 Versão: 1.0.
 

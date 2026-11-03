@@ -4,7 +4,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "Loja Inteligente"
+    app_name: str = "Khoda"
     environment: Literal["development", "testing", "production"] = "development"
     debug: bool = False
     database_url: str
