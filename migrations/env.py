@@ -4,7 +4,11 @@ from alembic import context
 from sqlalchemy import create_engine, pool
 
 import app.modules.authentication.models  # noqa: F401
+import app.modules.categories.models  # noqa: F401
+import app.modules.inventory.models  # noqa: F401
+import app.modules.products.models  # noqa: F401
 import app.modules.store.models  # noqa: F401
+import app.modules.suppliers.models  # noqa: F401
 from app.core.config import settings
 from app.core.database import Base
 

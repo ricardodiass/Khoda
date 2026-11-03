@@ -4,10 +4,12 @@ from fastapi import Depends, FastAPI
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+import app.modules.inventory.models  # noqa: F401
 from app.core.config import settings
 from app.core.database import get_db
 from app.modules.authentication.routes import router as auth_router
 from app.modules.store.routes import router as store_router
+from app.modules.suppliers.routes import router as suppliers_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -17,6 +19,7 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(store_router)
+app.include_router(suppliers_router)
 
 
 @app.get("/health", tags=["Health"])
