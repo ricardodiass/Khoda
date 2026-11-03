@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0912">
+    <title>Entrar | Khoda</title>
+
+    <link rel="icon" type="image/svg+xml" href="/static/img/khoda-bear.svg">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script src="/static/js/login.js" defer></script>
+</head>
+
+<body class="login-page">
+    <main class="login-container">
+
+        <section class="brand-panel">
+            <div class="brand-content">
+                <div class="brand-logo">
+                    <img src="/static/img/khoda-bear.svg" alt="Mascote Khoda">
+                    <span>khoda<span class="brand-dot">.</span></span>
+                </div>
+
+                <div class="brand-message">
+                    <span class="eyebrow">GESTÃO INTELIGENTE</span>
+
+                    <h1>Sua loja.<br>Seu negócio.<br><span>Seu controle.</span></h1>
+
+                    <p>
+                        Uma plataforma inteligente para gerenciar,
+                        organizar e desenvolver sua loja em um só lugar.
+                    </p>
+                </div>
+
+                <div class="brand-footer">
+                    <span class="status-indicator"></span>
+                    <span>Uma nova forma de gerenciar seu negócio.</span>
+                </div>
+            </div>
+
+            <div class="brand-decoration decoration-one"></div>
+            <div class="brand-decoration decoration-two"></div>
+        </section>
+
+        <section class="form-panel">
+            <div class="form-wrapper">
+
+                <div class="mobile-brand">
+                    <img src="/static/img/khoda-bear.svg" alt="Mascote Khoda">
+                    <span>khoda<span class="brand-dot">.</span></span>
+                </div>
+
+                <div class="form-heading">
+                    <span class="eyebrow">ÁREA ADMINISTRATIVA</span>
+                    <h2>Bem-vindo de volta<span>.</span></h2>
+                    <p>Acesse sua conta para continuar.</p>
+                </div>
+
+                <form id="login-form">
+                    <div class="form-field">
+                        <label for="email">E-mail</label>
+                        <input
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="seu@email.com"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+
+                    <div class="form-field">
+                        <div class="password-label">
+                            <label for="password">Senha</label>
+                            <button
+                                type="button"
+                                id="toggle-password"
+                                class="text-button"
+                                aria-label="Mostrar senha"
+                            >
+                                Mostrar
+                            </button>
+                        </div>
+
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            placeholder="Digite sua senha"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+
+                    <div
+                        id="login-feedback"
+                        class="feedback"
+                        role="alert"
+                        aria-live="polite"
+                    ></div>
+
+                    <button type="submit" id="login-submit" class="login-button">
+                        <span>Entrar na plataforma</span>
+                        <span class="button-arrow">→</span>
+                    </button>
+                </form>
+
+                <div class="security-note">
+                    <span class="security-icon">◆</span>
+                    <span>Ambiente protegido e acesso seguro.</span>
+                </div>
+
+                <footer class="form-footer">
+                    <span>© 2026 Khoda. Todos os direitos reservados.</span>
+                </footer>
+            </div>
+        </section>
+
+    </main>
+</body>
+</html>

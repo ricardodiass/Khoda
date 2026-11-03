@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0912">
+    <title>Fornecedores | Khoda</title>
+    <link rel="icon" href="/static/img/khoda-bear.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script src="/static/js/suppliers.js" defer></script>
+</head>
+<body class="dashboard-page">
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="/static/img/khoda-bear.svg" alt="Khoda">
+                <span>khoda<span class="brand-dot">.</span></span>
+            </div>
+
+            <nav class="sidebar-navigation">
+                <span class="sidebar-label">MENU PRINCIPAL</span>
+                <a href="/dashboard" class="nav-link">
+                    <span class="nav-icon">◈</span> Visão geral
+                </a>
+
+                <span class="sidebar-label">GESTÃO DA LOJA</span>
+                <span class="nav-link is-disabled">▦ Produtos</span>
+                <span class="nav-link is-disabled">▤ Categorias</span>
+                <span class="nav-link is-disabled">▧ Estoque</span>
+                <a href="/dashboard/suppliers" class="nav-link active">
+                    <span class="nav-icon">♧</span> Fornecedores
+                </a>
+                <span class="nav-link is-disabled">▣ Pedidos</span>
+
+                <span class="sidebar-label">INTELIGÊNCIA</span>
+                <span class="nav-link is-disabled">✧ Assistente Khoda</span>
+                <span class="nav-link is-disabled">▥ Relatórios</span>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-user">
+                    <div class="user-avatar">{{ user.name[0]|upper }}</div>
+                    <div class="user-details">
+                        <strong>{{ user.name }}</strong>
+                        <span>Administrador</span>
+                    </div>
+                </div>
+                <button type="button" id="logout-button" class="logout-button">
+                    ↪ Sair da conta
+                </button>
+            </div>
+        </aside>
+
+        <main class="dashboard-main">
+            <header class="dashboard-header">
+                <div>
+                    <span class="eyebrow">GESTÃO DA LOJA</span>
+                    <h1>Fornecedores</h1>
+                </div>
+                <span class="header-user">
+                    <span class="user-status"></span>
+                    {{ user.name }}
+                </span>
+            </header>
+
+            <section class="suppliers-toolbar">
+                <div>
+                    <h2>Seus fornecedores</h2>
+                    <p>Gerencie os parceiros que abastecem sua loja.</p>
+                </div>
+                <button type="button" id="new-supplier-button" class="login-button">
+                    + Novo fornecedor
+                </button>
+            </section>
+
+            <section class="supplier-filters">
+                <input
+                    type="search"
+                    id="supplier-search"
+                    placeholder="Pesquisar por nome, e-mail ou cidade..."
+                >
+                <select id="supplier-status">
+                    <option value="all">Todas as situações</option>
+                    <option value="true">Ativos</option>
+                    <option value="false">Inativos</option>
+                </select>
+            </section>
+
+            <section class="supplier-table-container">
+                <div class="supplier-table-header">
+                    <h3>Lista de fornecedores</h3>
+                    <span id="supplier-count">Carregando...</span>
+                </div>
+
+                <div class="supplier-table-scroll">
+                    <table class="supplier-table">
+                        <thead>
+                            <tr>
+                                <th>Fornecedor</th>
+                                <th>Contato</th>
+                                <th>Localização</th>
+                                <th>Prazo</th>
+                                <th>Situação</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="supplier-list">
+                            <tr>
+                                <td colspan="6">Carregando fornecedores...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="supplier-form-panel" class="supplier-form-panel" hidden>
+                <div class="supplier-form-heading">
+                    <div>
+                        <span class="eyebrow">CADASTRO</span>
+                        <h2 id="supplier-form-title">Novo fornecedor</h2>
+                    </div>
+                    <button type="button" id="close-supplier-form" class="text-button">
+                        Fechar
+                    </button>
+                </div>
+
+                <form id="supplier-form">
+                    <input type="hidden" id="supplier-id">
+
+                    <div class="supplier-form-grid">
+                        <label>Nome *
+                            <input id="supplier-name" name="name" maxlength="180" required>
+                        </label>
+                        <label>CNPJ ou documento
+                            <input id="supplier-document" name="document_number" maxlength="20">
+                        </label>
+                        <label>E-mail
+                            <input id="supplier-email" name="email" type="email">
+                        </label>
+                        <label>Telefone
+                            <input id="supplier-phone" name="phone" maxlength="30">
+                        </label>
+                        <label>Site
+                            <input id="supplier-website" name="website" type="url">
+                        </label>
+                        <label>Prazo padrão (dias)
+                            <input id="supplier-lead-time" name="default_lead_time_days" type="number" min="0">
+                        </label>
+                        <label>Endereço
+                            <input id="supplier-address" name="address">
+                        </label>
+                        <label>Cidade
+                            <input id="supplier-city" name="city">
+                        </label>
+                        <label>Estado (UF)
+                            <input id="supplier-state" name="state" maxlength="2">
+                        </label>
+                        <label>CEP
+                            <input id="supplier-postal-code" name="postal_code" maxlength="9">
+                        </label>
+                    </div>
+
+                    <label class="supplier-notes-label">Observações
+                        <textarea id="supplier-notes" name="notes" rows="3"></textarea>
+                    </label>
+
+                    <div id="supplier-feedback" class="feedback" role="alert"></div>
+
+                    <div class="supplier-form-actions">
+                        <button type="button" id="cancel-supplier-form" class="secondary-button">
+                            Cancelar
+                        </button>
+                        <button type="submit" id="save-supplier-button" class="login-button">
+                            Salvar fornecedor
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <div
+                id="supplier-confirmation"
+                class="confirmation-overlay"
+                hidden
+                aria-hidden="true"
+            >
+                <div
+                    class="confirmation-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="supplier-confirmation-title"
+                    aria-describedby="supplier-confirmation-message"
+                >
+                    <div class="confirmation-icon">
+                        <span>!</span>
+                    </div>
+
+                    <span class="eyebrow">GESTÃO DE FORNECEDORES</span>
+
+                    <h2 id="supplier-confirmation-title">
+                        Desativar fornecedor?
+                    </h2>
+
+                    <p id="supplier-confirmation-message">
+                        O fornecedor deixará de aparecer na lista de ativos,
+                        mas seus dados e histórico serão preservados.
+                        Você poderá reativá-lo quando quiser.
+                    </p>
+
+                    <div class="confirmation-actions">
+                        <button
+                            type="button"
+                            id="cancel-supplier-confirmation"
+                            class="secondary-button"
+                        >
+                            Cancelar
+                        </button>
+
+                        <button
+                            type="button"
+                            id="confirm-supplier-action"
+                            class="confirm-action-button"
+                        >
+                            Desativar fornecedor
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="dashboard-feedback" class="feedback" role="alert"></div>
+
+            <footer class="dashboard-footer">
+                KHODA <span>•</span> PLATAFORMA DE GESTÃO INTELIGENTE
+            </footer>
+        </main>
+    </div>
+</body>
+</html>

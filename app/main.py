@@ -1,6 +1,8 @@
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -10,6 +12,7 @@ from app.core.database import get_db
 from app.modules.authentication.routes import router as auth_router
 from app.modules.store.routes import router as store_router
 from app.modules.suppliers.routes import router as suppliers_router
+from app.web.routes import router as web_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -17,6 +20,15 @@ app = FastAPI(
     debug=settings.debug,
 )
 
+static_directory = Path(__file__).resolve().parent / "static"
+
+app.mount(
+    "/static",
+    StaticFiles(directory=static_directory),
+    name="static",
+)
+
+app.include_router(web_router)
 app.include_router(auth_router)
 app.include_router(store_router)
 app.include_router(suppliers_router)

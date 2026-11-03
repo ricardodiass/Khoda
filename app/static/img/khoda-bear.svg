@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none">
+  <defs>
+    <linearGradient id="bear" x1="15" y1="10" x2="105" y2="110" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#B78AFF"/>
+      <stop offset="1" stop-color="#7138D4"/>
+    </linearGradient>
+    <linearGradient id="muzzle" x1="40" y1="55" x2="80" y2="95" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F4EFFF"/>
+      <stop offset="1" stop-color="#DCCBFF"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="27" cy="29" r="19" fill="url(#bear)"/>
+  <circle cx="93" cy="29" r="19" fill="url(#bear)"/>
+  <circle cx="27" cy="29" r="10" fill="#26163F"/>
+  <circle cx="93" cy="29" r="10" fill="#26163F"/>
+
+  <path d="M17 58C17 33 35 16 60 16C85 16 103 33 103 58V67C103 91 84 108 60 108C36 108 17 91 17 67V58Z" fill="url(#bear)"/>
+
+  <ellipse cx="44" cy="57" rx="4" ry="5" fill="#171020"/>
+  <ellipse cx="76" cy="57" rx="4" ry="5" fill="#171020"/>
+
+  <ellipse cx="60" cy="77" rx="22" ry="17" fill="url(#muzzle)"/>
+  <path d="M54 70C54 66 66 66 66 70C66 74 60 77 60 77C60 77 54 74 54 70Z" fill="#29173F"/>
+  <path d="M60 77V82C56 88 49 86 48 82M60 82C64 88 71 86 72 82" stroke="#29173F" stroke-width="3" stroke-linecap="round"/>
+
+  <circle cx="35" cy="72" r="4" fill="#D79AFB" opacity=".55"/>
+  <circle cx="85" cy="72" r="4" fill="#D79AFB" opacity=".55"/>
+</svg>

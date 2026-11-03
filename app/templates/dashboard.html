@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0912">
+    <title>Painel | Khoda</title>
+
+    <link rel="icon" type="image/svg+xml" href="/static/img/khoda-bear.svg">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script src="/static/js/dashboard.js" defer></script>
+</head>
+
+<body class="dashboard-page">
+    <div class="dashboard-layout">
+
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="/static/img/khoda-bear.svg" alt="Logo Khoda">
+                <span>khoda<span class="brand-dot">.</span></span>
+            </div>
+
+            <div class="sidebar-navigation">
+                <span class="sidebar-label">MENU PRINCIPAL</span>
+
+                <a href="/dashboard" class="nav-link active">
+                    <span class="nav-icon">◈</span>
+                    Visão geral
+                </a>
+
+                <span class="sidebar-label">GESTÃO DA LOJA</span>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▦</span>
+                    Produtos
+                    <span class="nav-soon">EM BREVE</span>
+                </span>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▤</span>
+                    Categorias
+                </span>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▧</span>
+                    Estoque
+                </span>
+
+                <a href="/dashboard/suppliers" class="nav-link">
+                    <span class="nav-icon">♧</span>
+                    Fornecedores
+                </a>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▣</span>
+                    Pedidos
+                </span>
+
+                <span class="sidebar-label">INTELIGÊNCIA</span>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">✧</span>
+                    Assistente Khoda
+                </span>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▥</span>
+                    Relatórios
+                </span>
+            </div>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-user">
+                    <div class="user-avatar">{{ user.name[0]|upper }}</div>
+                    <div class="user-details">
+                        <strong>{{ user.name }}</strong>
+                        <span>Administrador</span>
+                    </div>
+                </div>
+
+                <button type="button" id="logout-button" class="logout-button">
+                    <span>↪</span>
+                    Sair da conta
+                </button>
+            </div>
+        </aside>
+
+        <main class="dashboard-main">
+            <header class="dashboard-header">
+                <div>
+                    <span class="eyebrow">PAINEL ADMINISTRATIVO</span>
+                    <h1>Visão geral</h1>
+                </div>
+
+                <div class="header-user">
+                    <span class="user-status"></span>
+                    <span>{{ user.name }}</span>
+                </div>
+            </header>
+
+            <section class="dashboard-welcome">
+                <div>
+                    <span class="eyebrow">SEU NEGÓCIO EM UM SÓ LUGAR</span>
+                    <h2>Olá, {{ user.name.split(" ")[0] }}.</h2>
+                    <p>
+                        Este é o seu espaço de gestão.
+                        Vamos construir sua loja juntos.
+                    </p>
+                </div>
+
+                <img
+                    src="/static/img/khoda-bear.svg"
+                    alt="Mascote Khoda"
+                    class="welcome-mascot"
+                >
+            </section>
+
+            <section class="dashboard-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Resumo da loja</h2>
+                        <p>Indicadores que serão conectados aos dados da sua loja.</p>
+                    </div>
+                    <span class="data-pending">INTEGRAÇÃO EM DESENVOLVIMENTO</span>
+                </div>
+
+                <div class="metrics-grid">
+                    <article class="metric-card">
+                        <span class="metric-icon">▦</span>
+                        <span class="metric-label">Produtos cadastrados</span>
+                        <strong>—</strong>
+                        <span class="metric-description">Aguardando integração</span>
+                    </article>
+
+                    <article class="metric-card">
+                        <span class="metric-icon">▣</span>
+                        <span class="metric-label">Pedidos recebidos</span>
+                        <strong>—</strong>
+                        <span class="metric-description">Aguardando integração</span>
+                    </article>
+
+                    <article class="metric-card">
+                        <span class="metric-icon">♧</span>
+                        <span class="metric-label">Fornecedores ativos</span>
+                        <strong>—</strong>
+                        <span class="metric-description">Aguardando integração</span>
+                    </article>
+
+                    <article class="metric-card">
+                        <span class="metric-icon">▧</span>
+                        <span class="metric-label">Itens em estoque</span>
+                        <strong>—</strong>
+                        <span class="metric-description">Aguardando integração</span>
+                    </article>
+                </div>
+            </section>
+
+            <section class="dashboard-section">
+                <div class="section-heading">
+                    <div>
+                        <h2>Central de gestão</h2>
+                        <p>Os módulos serão liberados conforme o desenvolvimento.</p>
+                    </div>
+                </div>
+
+                <div class="development-card">
+                    <div class="development-icon">✧</div>
+                    <div>
+                        <h3>O Khoda está tomando forma.</h3>
+                        <p>
+                            Estamos preparando as ferramentas para administrar
+                            produtos, estoque, fornecedores, pedidos e inteligência
+                            comercial em uma única plataforma.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <div
+                id="dashboard-feedback"
+                class="feedback"
+                role="alert"
+                aria-live="polite"
+            ></div>
+
+            <footer class="dashboard-footer">
+                KHODA <span>•</span> PLATAFORMA DE GESTÃO INTELIGENTE
+            </footer>
+        </main>
+    </div>
+</body>
+</html>

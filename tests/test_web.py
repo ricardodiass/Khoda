@@ -1,0 +1,154 @@
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from app.modules.authentication.models import User
+from app.modules.authentication.security import hash_password
+
+TEST_PASSWORD = "Test-password-2026!"
+
+
+def create_test_user(db: Session) -> User:
+    user = User(
+        name="Administrador Khoda",
+        email="khoda@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=True,
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+
+def test_login_page_loads(client: TestClient) -> None:
+    response = client.get("/")
+
+    assert response.status_code == 200
+    assert "Entrar | Khoda" in response.text
+    assert 'id="login-form"' in response.text
+    assert "/static/css/app.css" in response.text
+    assert "/static/js/login.js" in response.text
+
+
+def test_static_files_are_available(client: TestClient) -> None:
+    assets = [
+        "/static/css/app.css",
+        "/static/js/login.js",
+        "/static/js/dashboard.js",
+        "/static/js/suppliers.js",
+        "/static/img/khoda-bear.svg",
+    ]
+
+    for asset in assets:
+        response = client.get(asset)
+        assert response.status_code == 200, asset
+
+
+def test_dashboard_redirects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get("/dashboard", follow_redirects=False)
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_dashboard_loads_for_authenticated_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard")
+
+    assert response.status_code == 200
+    assert "Painel | Khoda" in response.text
+    assert "Administrador Khoda" in response.text
+    assert "Visão geral" in response.text
+    assert "Produtos cadastrados" in response.text
+    assert 'id="logout-button"' in response.text
+
+
+def test_suppliers_page_redirects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/dashboard/suppliers",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_suppliers_page_loads_for_authenticated_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/suppliers")
+
+    assert response.status_code == 200
+    assert "Fornecedores | Khoda" in response.text
+    assert "Novo fornecedor" in response.text
+    assert "/static/js/suppliers.js" in response.text
+    assert 'id="supplier-confirmation"' in response.text
+    assert 'id="cancel-supplier-confirmation"' in response.text
+    assert 'id="confirm-supplier-action"' in response.text
+
+
+def test_suppliers_page_rejects_non_admin_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user = User(
+        name="Usuário Comum",
+        email="user@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=False,
+    )
+
+    db_session.add(user)
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "user@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/suppliers")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Acesso permitido somente a administradores."
+    )
