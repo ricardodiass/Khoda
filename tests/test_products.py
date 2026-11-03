@@ -1,0 +1,484 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.modules.authentication.models import User
+from app.modules.authentication.security import hash_password
+from app.modules.inventory.models import Inventory
+from app.modules.products.models import ProductVariant
+
+TEST_PASSWORD = "Test-password-2026!"
+
+
+def create_test_user(
+    db: Session,
+    is_superuser: bool = True,
+) -> User:
+    user = User(
+        name="Administrador Khoda",
+        email="admin@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=is_superuser,
+    )
+
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+
+    return user
+
+
+def login_test_user(
+    client: TestClient,
+    db: Session,
+    is_superuser: bool = True,
+) -> str:
+    create_test_user(db, is_superuser)
+
+    response = client.post(
+        "/auth/login",
+        json={
+            "email": "admin@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 200
+    return response.json()["csrf_token"]
+
+
+def product_payload() -> dict:
+    return {
+        "name": "Camiseta Khoda",
+        "description": "Camiseta de demonstração.",
+        "brand": "Khoda",
+        "base_price": "99.90",
+        "variants": [
+            {
+                "sku": "KHD-CAM-001",
+                "size": "M",
+                "color": "Preto",
+                "price": "99.90",
+                "cost_price": "45.00",
+                "fulfillment_mode": "OWN_STOCK",
+            },
+            {
+                "sku": "KHD-CAM-002",
+                "size": "G",
+                "color": "Roxo",
+                "price": "109.90",
+                "cost_price": "50.00",
+                "fulfillment_mode": "SUPPLIER_DIRECT",
+            },
+        ],
+    }
+
+
+def test_products_require_authentication(client: TestClient) -> None:
+    response = client.get("/products")
+
+    assert response.status_code == 401
+
+
+def test_products_require_superuser(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    login_test_user(client, db_session, is_superuser=False)
+
+    response = client.get("/products")
+
+    assert response.status_code == 403
+
+
+def test_product_creation_requires_csrf(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    login_test_user(client, db_session)
+
+    response = client.post(
+        "/products",
+        json=product_payload(),
+    )
+
+    assert response.status_code == 403
+
+
+def test_create_product_creates_stock_only_for_own_stock(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf_token = login_test_user(client, db_session)
+
+    response = client.post(
+        "/products",
+        json=product_payload(),
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 201
+
+    data = response.json()
+
+    assert data["name"] == "Camiseta Khoda"
+    assert len(data["variants"]) == 2
+
+    variants = {
+        variant["sku"]: variant
+        for variant in data["variants"]
+    }
+
+    assert variants["KHD-CAM-001"]["fulfillment_mode"] == "OWN_STOCK"
+    assert variants["KHD-CAM-002"]["fulfillment_mode"] == "SUPPLIER_DIRECT"
+
+    inventory_records = db_session.scalars(
+        select(Inventory)
+    ).all()
+
+    assert len(inventory_records) == 1
+
+    own_stock_variant = db_session.scalar(
+        select(ProductVariant).where(
+            ProductVariant.sku == "KHD-CAM-001"
+        )
+    )
+
+    assert own_stock_variant is not None
+    assert inventory_records[0].variant_id == own_stock_variant.id
+    assert inventory_records[0].quantity_on_hand == 0
+    assert inventory_records[0].quantity_reserved == 0
+
+
+def test_duplicate_sku_returns_conflict(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf_token = login_test_user(client, db_session)
+    headers = {"X-CSRF-Token": csrf_token}
+
+    first_response = client.post(
+        "/products",
+        json=product_payload(),
+        headers=headers,
+    )
+
+    assert first_response.status_code == 201
+
+    duplicate_payload = product_payload()
+    duplicate_payload["name"] = "Outro Produto"
+    duplicate_payload["variants"] = [
+        {
+            "sku": "KHD-CAM-001",
+            "fulfillment_mode": "OWN_STOCK",
+        }
+    ]
+
+    response = client.post(
+        "/products",
+        json=duplicate_payload,
+        headers=headers,
+    )
+
+    assert response.status_code == 409
+
+
+def test_update_empty_own_stock_variant_to_supplier_direct(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf_token = login_test_user(client, db_session)
+    headers = {"X-CSRF-Token": csrf_token}
+
+    create_response = client.post(
+        "/products",
+        json=product_payload(),
+        headers=headers,
+    )
+
+    product_id = create_response.json()["id"]
+
+    variant = db_session.scalar(
+        select(ProductVariant).where(
+            ProductVariant.sku == "KHD-CAM-001"
+        )
+    )
+
+    assert variant is not None
+
+    response = client.patch(
+        f"/products/{product_id}/variants/{variant.id}",
+        json={"fulfillment_mode": "SUPPLIER_DIRECT"},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["fulfillment_mode"] == "SUPPLIER_DIRECT"
+
+    inventory = db_session.scalar(
+        select(Inventory).where(
+            Inventory.variant_id == variant.id
+        )
+    )
+
+    assert inventory is None
+
+
+def test_cannot_switch_to_supplier_direct_with_physical_stock(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf_token = login_test_user(client, db_session)
+    headers = {"X-CSRF-Token": csrf_token}
+
+    create_response = client.post(
+        "/products",
+        json=product_payload(),
+        headers=headers,
+    )
+
+    product_id = create_response.json()["id"]
+
+    variant = db_session.scalar(
+        select(ProductVariant).where(
+            ProductVariant.sku == "KHD-CAM-001"
+        )
+    )
+
+    assert variant is not None
+
+    inventory = db_session.scalar(
+        select(Inventory).where(
+            Inventory.variant_id == variant.id
+        )
+    )
+
+    assert inventory is not None
+
+    inventory.quantity_on_hand = 5
+    db_session.commit()
+
+    response = client.patch(
+        f"/products/{product_id}/variants/{variant.id}",
+        json={"fulfillment_mode": "SUPPLIER_DIRECT"},
+        headers=headers,
+    )
+
+    assert response.status_code == 409
+
+    db_session.refresh(variant)
+    db_session.refresh(inventory)
+
+    assert variant.fulfillment_mode == "OWN_STOCK"
+    assert inventory.quantity_on_hand == 5
+
+
+def test_create_standalone_own_stock_variant(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf_token = login_test_user(client, db_session)
+    headers = {"X-CSRF-Token": csrf_token}
+
+    create_response = client.post(
+        "/products",
+        json={
+            "name": "Tênis Khoda",
+            "base_price": "299.90",
+        },
+        headers=headers,
+    )
+
+    assert create_response.status_code == 201
+    product_id = create_response.json()["id"]
+
+    response = client.post(
+        f"/products/{product_id}/variants",
+        json={
+            "sku": " khd-ten-001 ",
+            "size": "40",
+            "color": "Preto",
+            "fulfillment_mode": "OWN_STOCK",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["sku"] == "KHD-TEN-001"
+
+    variant_id = response.json()["id"]
+
+    inventory = db_session.scalar(
+        select(Inventory).where(
+            Inventory.variant_id == variant_id
+        )
+    )
+
+    assert inventory is not None
+    assert inventory.quantity_on_hand == 0
+
+
+def test_list_and_get_products(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    created = client.post(
+        "/products",
+        json=product_payload(),
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert created.status_code == 201
+    product_id = created.json()["id"]
+
+    listed = client.get("/products?search=Camiseta")
+    assert listed.status_code == 200
+    assert len(listed.json()) == 1
+
+    detail = client.get(f"/products/{product_id}")
+    assert detail.status_code == 200
+    assert detail.json()["name"] == "Camiseta Khoda"
+    assert len(detail.json()["variants"]) == 2
+
+
+def test_update_product(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    created = client.post(
+        "/products",
+        json=product_payload(),
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    product_id = created.json()["id"]
+
+    response = client.patch(
+        f"/products/{product_id}",
+        json={
+            "name": "Camiseta Khoda Premium",
+            "base_price": "129.90",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["name"] == "Camiseta Khoda Premium"
+    assert response.json()["base_price"] == "129.90"
+
+
+def test_add_supplier_direct_variant_without_inventory(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    created = client.post(
+        "/products",
+        json={
+            "name": "Tênis Khoda",
+            "base_price": "299.90",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    product_id = created.json()["id"]
+
+    response = client.post(
+        f"/products/{product_id}/variants",
+        json={
+            "sku": "KHD-TEN-SD-001",
+            "fulfillment_mode": "SUPPLIER_DIRECT",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 201
+
+    variant_id = response.json()["id"]
+
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant_id)
+    )
+
+    assert inventory is None
+
+
+def test_switch_supplier_direct_to_own_stock(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    created = client.post(
+        "/products",
+        json=product_payload(),
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    product_id = created.json()["id"]
+
+    variant = db_session.scalar(
+        select(ProductVariant).where(
+            ProductVariant.sku == "KHD-CAM-002"
+        )
+    )
+
+    assert variant is not None
+
+    response = client.patch(
+        f"/products/{product_id}/variants/{variant.id}",
+        json={"fulfillment_mode": "OWN_STOCK"},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 200
+
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant.id)
+    )
+
+    assert inventory is not None
+    assert inventory.quantity_on_hand == 0
+
+
+def test_product_rejects_unknown_category(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    response = client.post(
+        "/products",
+        json={
+            "name": "Produto inválido",
+            "category_id": 99999,
+            "base_price": "49.90",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 404
+
+
+def test_product_rejects_negative_price(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    response = client.post(
+        "/products",
+        json={
+            "name": "Produto inválido",
+            "base_price": "-10.00",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 422

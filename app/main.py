@@ -10,6 +10,7 @@ import app.modules.inventory.models  # noqa: F401
 from app.core.config import settings
 from app.core.database import get_db
 from app.modules.authentication.routes import router as auth_router
+from app.modules.products.routes import router as products_router
 from app.modules.store.routes import router as store_router
 from app.modules.suppliers.routes import router as suppliers_router
 from app.web.routes import router as web_router
@@ -31,6 +32,7 @@ app.mount(
 app.include_router(web_router)
 app.include_router(auth_router)
 app.include_router(store_router)
+app.include_router(products_router)
 app.include_router(suppliers_router)
 
 

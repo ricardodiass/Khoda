@@ -1,0 +1,464 @@
+const productForm = document.querySelector("#product-form");
+const productList = document.querySelector("#product-list");
+const productPanel = document.querySelector("#product-form-panel");
+const productSearch = document.querySelector("#product-search");
+const productStatus = document.querySelector("#product-status");
+const productCount = document.querySelector("#product-count");
+const variantList = document.querySelector("#variant-list");
+const variantEditor = document.querySelector("#variant-editor");
+const productFeedback = document.querySelector("#product-feedback");
+const dashboardFeedback = document.querySelector("#dashboard-feedback");
+const saveButton = document.querySelector("#save-product-button");
+const logoutButton = document.querySelector("#logout-button");
+
+let products = [];
+let editingProductId = null;
+
+function getCookie(name) {
+    const prefix = `${name}=`;
+    const cookie = document.cookie
+        .split("; ")
+        .find((item) => item.startsWith(prefix));
+
+    return cookie
+        ? decodeURIComponent(cookie.slice(prefix.length))
+        : null;
+}
+
+function showFeedback(element, message) {
+    element.textContent = message;
+    element.classList.add("is-visible");
+}
+
+function clearFeedback(element) {
+    element.textContent = "";
+    element.classList.remove("is-visible");
+}
+
+async function apiRequest(url, options = {}) {
+    const headers = {
+        ...(options.body ? {"Content-Type": "application/json"} : {}),
+        ...options.headers,
+    };
+
+    if (["POST", "PATCH"].includes(options.method)) {
+        const csrfToken = getCookie("loja_csrf");
+
+        if (!csrfToken) {
+            throw new Error("Token de segurança não encontrado.");
+        }
+
+        headers["X-CSRF-Token"] = csrfToken;
+    }
+
+    const response = await fetch(url, {
+        ...options,
+        headers,
+        credentials: "same-origin",
+    });
+
+    const responseText = await response.text();
+    let data = {};
+
+    if (responseText) {
+        try {
+            data = JSON.parse(responseText);
+        } catch {
+            throw new Error("O servidor retornou uma resposta inválida.");
+        }
+    }
+
+    if (response.status === 401) {
+        window.location.assign("/");
+        throw new Error("Sua sessão expirou. Entre novamente.");
+    }
+
+    if (!response.ok) {
+        let message = data.detail || "Não foi possível concluir a operação.";
+
+        if (Array.isArray(message)) {
+            message = message.map((error) => error.msg).join(" ");
+        }
+
+        throw new Error(message);
+    }
+
+    return data;
+}
+
+function createCell(content) {
+    const cell = document.createElement("td");
+    cell.textContent = content || "—";
+    return cell;
+}
+
+function createVariantField(labelText, fieldName, type = "text") {
+    const label = document.createElement("label");
+    const text = document.createElement("span");
+    const input = document.createElement("input");
+
+    text.textContent = labelText;
+    input.type = type;
+    input.dataset.field = fieldName;
+
+    if (type === "number") {
+        input.min = "0";
+        input.step = "0.01";
+    }
+
+    if (fieldName === "sku") {
+        input.required = true;
+        input.maxLength = 64;
+        input.placeholder = "Ex.: KHD-CAM-001";
+    }
+
+    label.append(text, input);
+
+    return label;
+}
+
+function addVariantRow(values = {}) {
+    const row = document.createElement("div");
+    row.className = "product-variant-card";
+    row.dataset.variantRow = "";
+
+    const heading = document.createElement("div");
+    heading.className = "product-variant-card-heading";
+
+    const title = document.createElement("strong");
+    title.textContent = `Variante ${variantList.children.length + 1}`;
+
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.className = "remove-variant-button";
+    removeButton.textContent = "Remover";
+
+    removeButton.addEventListener("click", () => {
+        row.remove();
+        updateVariantTitles();
+    });
+
+    heading.append(title, removeButton);
+
+    const fields = document.createElement("div");
+    fields.className = "product-variant-fields";
+
+    fields.append(
+        createVariantField("SKU *", "sku"),
+        createVariantField("Tamanho", "size"),
+        createVariantField("Cor", "color"),
+        createVariantField("Modelo", "model"),
+        createVariantField("Preço (R$)", "price", "number"),
+        createVariantField("Custo (R$)", "cost_price", "number"),
+    );
+
+    const modeLabel = document.createElement("label");
+    const modeText = document.createElement("span");
+    const modeSelect = document.createElement("select");
+
+    modeText.textContent = "Modalidade de atendimento";
+
+    modeSelect.dataset.field = "fulfillment_mode";
+
+    const ownStock = document.createElement("option");
+    ownStock.value = "OWN_STOCK";
+    ownStock.textContent = "Estoque próprio";
+
+    const supplierDirect = document.createElement("option");
+    supplierDirect.value = "SUPPLIER_DIRECT";
+    supplierDirect.textContent = "Envio direto pelo fornecedor";
+
+    modeSelect.append(ownStock, supplierDirect);
+    modeLabel.append(modeText, modeSelect);
+    fields.append(modeLabel);
+
+    for (const [field, value] of Object.entries(values)) {
+        const input = row.querySelector(`[data-field="${field}"]`);
+
+        if (input) {
+            input.value = value ?? "";
+        }
+    }
+
+    const barcodeLabel = createVariantField("Código de barras", "barcode");
+    fields.append(barcodeLabel);
+
+    row.append(heading, fields);
+    variantList.append(row);
+    updateVariantTitles();
+}
+
+function updateVariantTitles() {
+    variantList.querySelectorAll("[data-variant-row]").forEach((row, index) => {
+        row.querySelector("strong").textContent = `Variante ${index + 1}`;
+    });
+}
+
+function collectVariants() {
+    return Array.from(
+        variantList.querySelectorAll("[data-variant-row]")
+    ).map((row) => {
+        const value = (field) => {
+            const element = row.querySelector(`[data-field="${field}"]`);
+            return element?.value.trim() || null;
+        };
+
+        return {
+            sku: value("sku"),
+            size: value("size"),
+            color: value("color"),
+            model: value("model"),
+            price: value("price"),
+            cost_price: value("cost_price"),
+            barcode: value("barcode"),
+            fulfillment_mode: value("fulfillment_mode"),
+        };
+    });
+}
+
+function renderProducts() {
+    productList.replaceChildren();
+
+    if (products.length === 0) {
+        const row = document.createElement("tr");
+        const cell = document.createElement("td");
+
+        cell.colSpan = 6;
+        cell.textContent = "Nenhum produto encontrado.";
+
+        row.append(cell);
+        productList.append(row);
+    }
+
+    products.forEach((product) => {
+        const row = document.createElement("tr");
+
+        const nameCell = document.createElement("td");
+        const name = document.createElement("strong");
+        const description = document.createElement("small");
+
+        name.textContent = product.name;
+        description.textContent = product.description || "Sem descrição";
+        nameCell.append(name, description);
+
+        const statusCell = document.createElement("td");
+        const badge = document.createElement("span");
+
+        badge.className = product.is_active
+            ? "supplier-status-badge active"
+            : "supplier-status-badge inactive";
+
+        badge.textContent = product.is_active ? "Ativo" : "Inativo";
+        statusCell.append(badge);
+
+        const actionsCell = document.createElement("td");
+        const editButton = document.createElement("button");
+
+        editButton.type = "button";
+        editButton.textContent = "Editar";
+        editButton.className = "supplier-action-button";
+        editButton.dataset.action = "edit";
+        editButton.dataset.id = product.id;
+
+        actionsCell.append(editButton);
+
+        row.append(
+            nameCell,
+            createCell(product.brand),
+            createCell(String(product.variants.length)),
+            createCell(
+                Number(product.base_price).toLocaleString("pt-BR", {
+                    style: "currency",
+                    currency: "BRL",
+                })
+            ),
+            statusCell,
+            actionsCell,
+        );
+
+        productList.append(row);
+    });
+
+    productCount.textContent = `${products.length} produto(s)`;
+}
+
+async function loadProducts() {
+    clearFeedback(dashboardFeedback);
+
+    productList.innerHTML =
+        '<tr><td colspan="6">Carregando produtos...</td></tr>';
+
+    try {
+        const query = new URLSearchParams({limit: "100"});
+
+        if (productSearch.value.trim()) {
+            query.set("search", productSearch.value.trim());
+        }
+
+        if (productStatus.value !== "all") {
+            query.set("is_active", productStatus.value);
+        }
+
+        products = await apiRequest(`/products?${query.toString()}`);
+        renderProducts();
+    } catch (error) {
+        productList.replaceChildren();
+        showFeedback(dashboardFeedback, error.message);
+        productCount.textContent = "Erro ao carregar";
+    }
+}
+
+function openNewProductForm() {
+    editingProductId = null;
+    productForm.reset();
+    variantList.replaceChildren();
+
+    productPanel.hidden = false;
+    variantEditor.hidden = false;
+
+    document.querySelector("#product-form-title").textContent =
+        "Novo produto";
+
+    saveButton.textContent = "Salvar produto";
+
+    clearFeedback(productFeedback);
+    addVariantRow();
+
+    document.querySelector("#product-name").focus();
+}
+
+function openEditProductForm(product) {
+    editingProductId = product.id;
+    productForm.reset();
+
+    document.querySelector("#product-name").value = product.name;
+    document.querySelector("#product-brand").value = product.brand || "";
+    document.querySelector("#product-description").value =
+        product.description || "";
+    document.querySelector("#product-base-price").value = product.base_price;
+
+    document.querySelector("#product-form-title").textContent =
+        "Editar produto";
+
+    saveButton.textContent = "Salvar alterações";
+
+    variantList.replaceChildren();
+    variantEditor.hidden = true;
+
+    productPanel.hidden = false;
+    clearFeedback(productFeedback);
+
+    document.querySelector("#product-name").focus();
+}
+
+function closeProductForm() {
+    productPanel.hidden = true;
+    productForm.reset();
+    variantList.replaceChildren();
+    clearFeedback(productFeedback);
+    editingProductId = null;
+}
+
+async function saveProduct(event) {
+    event.preventDefault();
+    clearFeedback(productFeedback);
+
+    const isEditing = editingProductId !== null;
+
+    const payload = {
+        name: document.querySelector("#product-name").value.trim(),
+        brand: document.querySelector("#product-brand").value.trim() || null,
+        description:
+            document.querySelector("#product-description").value.trim() || null,
+        base_price: document.querySelector("#product-base-price").value,
+    };
+
+    if (!isEditing) {
+        payload.variants = collectVariants();
+    }
+
+    saveButton.disabled = true;
+    saveButton.textContent = "Salvando...";
+
+    try {
+        const url = isEditing
+            ? `/products/${editingProductId}`
+            : "/products";
+
+        await apiRequest(url, {
+            method: isEditing ? "PATCH" : "POST",
+            body: JSON.stringify(payload),
+        });
+
+        closeProductForm();
+        await loadProducts();
+
+        showFeedback(
+            dashboardFeedback,
+            isEditing
+                ? "Produto atualizado com sucesso."
+                : "Produto cadastrado com sucesso.",
+        );
+    } catch (error) {
+        showFeedback(productFeedback, error.message);
+    } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = isEditing
+            ? "Salvar alterações"
+            : "Salvar produto";
+    }
+}
+
+document
+    .querySelector("#new-product-button")
+    .addEventListener("click", openNewProductForm);
+
+document
+    .querySelector("#add-variant-button")
+    .addEventListener("click", () => addVariantRow());
+
+document
+    .querySelector("#close-product-form")
+    .addEventListener("click", closeProductForm);
+
+document
+    .querySelector("#cancel-product-form")
+    .addEventListener("click", closeProductForm);
+
+productForm.addEventListener("submit", saveProduct);
+
+productSearch.addEventListener("input", loadProducts);
+productStatus.addEventListener("change", loadProducts);
+
+productList.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-action]");
+
+    if (!button || button.dataset.action !== "edit") {
+        return;
+    }
+
+    const product = products.find(
+        (item) => item.id === Number(button.dataset.id)
+    );
+
+    if (product) {
+        openEditProductForm(product);
+    }
+});
+
+logoutButton.addEventListener("click", async () => {
+    logoutButton.disabled = true;
+
+    try {
+        await apiRequest("/auth/logout", {
+            method: "POST",
+        });
+
+        window.location.assign("/");
+    } catch (error) {
+        showFeedback(dashboardFeedback, error.message);
+        logoutButton.disabled = false;
+    }
+});
+
+loadProducts();

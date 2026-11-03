@@ -1372,3 +1372,126 @@ input {
         animation: none;
     }
 }
+
+/* ========================================
+   KHODA - PRODUCT VARIANTS
+======================================== */
+
+.variant-heading {
+    margin-top: 32px;
+    padding-top: 23px;
+    border-top: 1px solid var(--border);
+}
+
+.variant-heading h2 {
+    margin-top: 8px;
+    font-size: 16px;
+}
+
+.variant-heading .secondary-button {
+    border-color: #914dff55;
+    color: #c8aaff;
+}
+
+#variant-list {
+    display: grid;
+    gap: 15px;
+    margin-top: 18px;
+}
+
+.product-variant-card {
+    padding: 19px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: linear-gradient(145deg, #191625, #12101b);
+}
+
+.product-variant-card-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 17px;
+}
+
+.product-variant-card-heading strong {
+    color: #d8c5ff;
+    font-size: 12px;
+}
+
+.remove-variant-button {
+    padding: 7px 10px;
+    border: 1px solid #ff777f44;
+    border-radius: 6px;
+    background: #ff777f0d;
+    color: #ff9298;
+    cursor: pointer;
+    font-size: 10px;
+}
+
+.remove-variant-button:hover {
+    border-color: #ff777f;
+    background: #ff777f1b;
+}
+
+.product-variant-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.product-variant-fields label {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    color: #c5bdcf;
+    font-size: 10px;
+    font-weight: 650;
+}
+
+.product-variant-fields input,
+.product-variant-fields select {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 0 11px;
+    outline: none;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: #0d0b14;
+    color: var(--text);
+    font: inherit;
+    font-size: 11px;
+}
+
+.product-variant-fields input:focus,
+.product-variant-fields select:focus {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px #914dff20;
+}
+
+.product-variant-fields select {
+    cursor: pointer;
+}
+
+@media (max-width: 900px) {
+    .product-variant-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    .product-variant-card {
+        padding: 14px;
+    }
+
+    .product-variant-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .variant-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
