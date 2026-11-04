@@ -6,15 +6,14 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.modules.authentication.dependencies import SESSION_COOKIE_NAME
 from app.modules.authentication.services import get_active_session
 
 router = APIRouter(tags=["Web"])
 
-templates = Jinja2Templates(
-    directory=Path(__file__).resolve().parents[1] / "templates"
-)
+templates = Jinja2Templates(directory=Path(__file__).resolve().parents[1] / "templates")
 
 DatabaseSession = Annotated[Session, Depends(get_db)]
 
@@ -40,11 +39,7 @@ def dashboard_page(
 ) -> HTMLResponse | RedirectResponse:
     session_token = request.cookies.get(SESSION_COOKIE_NAME)
 
-    user_session = (
-        get_active_session(db, session_token)
-        if session_token
-        else None
-    )
+    user_session = get_active_session(db, session_token) if session_token else None
 
     if user_session is None:
         return RedirectResponse(url="/", status_code=303)
@@ -68,11 +63,7 @@ def suppliers_page(
 ) -> HTMLResponse | RedirectResponse:
     session_token = request.cookies.get(SESSION_COOKIE_NAME)
 
-    user_session = (
-        get_active_session(db, session_token)
-        if session_token
-        else None
-    )
+    user_session = get_active_session(db, session_token) if session_token else None
 
     if user_session is None:
         return RedirectResponse(url="/", status_code=303)
@@ -102,11 +93,7 @@ def products_page(
 ) -> HTMLResponse | RedirectResponse:
     session_token = request.cookies.get(SESSION_COOKIE_NAME)
 
-    user_session = (
-        get_active_session(db, session_token)
-        if session_token
-        else None
-    )
+    user_session = get_active_session(db, session_token) if session_token else None
 
     if user_session is None:
         return RedirectResponse(url="/", status_code=303)
@@ -136,11 +123,7 @@ def categories_page(
 ) -> HTMLResponse | RedirectResponse:
     session_token = request.cookies.get(SESSION_COOKIE_NAME)
 
-    user_session = (
-        get_active_session(db, session_token)
-        if session_token
-        else None
-    )
+    user_session = get_active_session(db, session_token) if session_token else None
 
     if user_session is None:
         return RedirectResponse(url="/", status_code=303)
@@ -155,4 +138,38 @@ def categories_page(
         request=request,
         name="categories.html",
         context={"user": user_session.user},
+    )
+
+
+@router.get(
+    "/dashboard/assistant",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def assistant_page(
+    request: Request,
+    db: DatabaseSession,
+) -> HTMLResponse | RedirectResponse:
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+
+    user_session = get_active_session(db, session_token) if session_token else None
+
+    if user_session is None:
+        return RedirectResponse(url="/", status_code=303)
+
+    if not user_session.user.is_superuser:
+        raise HTTPException(
+            status_code=403,
+            detail="Acesso permitido somente a administradores.",
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="assistant.html",
+        context={
+            "user": user_session.user,
+            "assistant_ai_enabled": settings.ai_provider == "ollama",
+            "assistant_provider_name": "Ollama",
+        },
     )

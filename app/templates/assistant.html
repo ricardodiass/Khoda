@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0912">
+    <title>Assistente Khoda | Khoda</title>
+
+    <link rel="icon" type="image/svg+xml" href="/static/img/khoda-bear.svg">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script src="/static/js/assistant.js" defer></script>
+</head>
+
+<body class="dashboard-page">
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="/static/img/khoda-bear.svg" alt="Logo Khoda">
+                <span>khoda<span class="brand-dot">.</span></span>
+            </div>
+
+            <nav class="sidebar-navigation">
+                <span class="sidebar-label">MENU PRINCIPAL</span>
+
+                <a href="/dashboard" class="nav-link">
+                    <span class="nav-icon">◈</span>
+                    Visão geral
+                </a>
+
+                <span class="sidebar-label">GESTÃO DA LOJA</span>
+
+                <a href="/dashboard/products" class="nav-link">
+                    <span class="nav-icon">▦</span>
+                    Produtos
+                </a>
+
+                <a href="/dashboard/categories" class="nav-link">
+                    <span class="nav-icon">▤</span>
+                    Categorias
+                </a>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▧</span>
+                    Estoque
+                </span>
+
+                <a href="/dashboard/suppliers" class="nav-link">
+                    <span class="nav-icon">♧</span>
+                    Fornecedores
+                </a>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▣</span>
+                    Pedidos
+                </span>
+
+                <span class="sidebar-label">INTELIGÊNCIA</span>
+
+                <a href="/dashboard/assistant" class="nav-link active">
+                    <span class="nav-icon">✧</span>
+                    Assistente Khoda
+                </a>
+
+                <span class="nav-link is-disabled" aria-disabled="true">
+                    <span class="nav-icon">▥</span>
+                    Relatórios
+                </span>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-user">
+                    <div class="user-avatar">{{ user.name[0]|upper }}</div>
+                    <div class="user-details">
+                        <strong>{{ user.name }}</strong>
+                        <span>Administrador</span>
+                    </div>
+                </div>
+
+                <button type="button" id="logout-button" class="logout-button">
+                    <span>↪</span>
+                    Sair da conta
+                </button>
+            </div>
+        </aside>
+
+        <main class="dashboard-main assistant-main">
+            <header class="dashboard-header">
+                <div>
+                    <span class="eyebrow">INTELIGÊNCIA DA LOJA</span>
+                    <h1>Assistente Khoda</h1>
+                </div>
+
+                <span class="header-user">
+                    <span class="user-status"></span>
+                    {{ user.name }}
+                </span>
+            </header>
+
+            <section class="assistant-heading">
+                <div>
+                    <span class="eyebrow">SEU ASSISTENTE DE GESTÃO</span>
+                    <h2>Vamos organizar suas ideias.</h2>
+                    <p>
+                        Converse sobre sua loja, planeje atividades e acompanhe
+                        suas decisões em um único lugar.
+                    </p>
+                </div>
+
+                <div
+                    class="assistant-status"
+                    id="assistant-status"
+                    data-ai-enabled="{{ 'true' if assistant_ai_enabled else 'false' }}"
+                >
+                    <span class="assistant-status-dot"></span>
+                    {% if assistant_ai_enabled %}
+                        IA configurada · {{ assistant_provider_name }}
+                    {% else %}
+                        Histórico disponível · IA desativada
+                    {% endif %}
+                </div>
+            </section>
+
+            <section class="assistant-workspace">
+                <aside class="assistant-conversations">
+                    <div class="assistant-conversations-heading">
+                        <h3>Conversas</h3>
+
+                        <button
+                            type="button"
+                            id="new-conversation-button"
+                            class="assistant-new-button"
+                        >
+                            + Nova conversa
+                        </button>
+                    </div>
+
+                    <div
+                        id="conversation-list"
+                        class="assistant-conversation-list"
+                        aria-label="Histórico de conversas"
+                    >
+                        <p class="assistant-list-empty">
+                            Suas conversas aparecerão aqui.
+                        </p>
+                    </div>
+                </aside>
+
+                <section class="assistant-chat">
+                    <div class="assistant-chat-header">
+                        <div>
+                            <span class="assistant-chat-icon">✧</span>
+                            <div>
+                                <h3 id="conversation-title">Nova conversa</h3>
+                                <p>Assistente Khoda</p>
+                            </div>
+                        </div>
+
+                        <span class="assistant-chat-label">BETA</span>
+                    </div>
+
+                    <div
+                        id="assistant-messages"
+                        class="assistant-messages"
+                        aria-live="polite"
+                        aria-label="Mensagens da conversa"
+                    >
+                        <div id="assistant-empty-state" class="assistant-empty-state">
+                            <img src="/static/img/khoda-bear.svg" alt="">
+                            <h3>Olá, {{ user.name.split(" ")[0] }}!</h3>
+                            <p>
+                                Este é o espaço de conversa do seu assistente.
+                                Suas mensagens poderão ser armazenadas e
+                                consultadas aqui.
+                            </p>
+                            <span>
+                                {% if assistant_ai_enabled %}Estou pronto para ajudar com planejamento e recomendações. Ainda não tenho acesso direto aos dados da loja.{% else %}O histórico de conversas está disponível. A inteligência artificial está desativada.{% endif %}
+                            </span>
+                        </div>
+                    </div>
+
+                    <form id="assistant-message-form" class="assistant-composer">
+                        <label for="assistant-message-input">
+                            Escreva sua mensagem
+                        </label>
+
+                        <div class="assistant-composer-input">
+                            <textarea
+                                id="assistant-message-input"
+                                name="content"
+                                rows="2"
+                                maxlength="10000"
+                                placeholder="Escreva uma mensagem..."
+                                required
+                            ></textarea>
+
+                            <button
+                                type="submit"
+                                id="assistant-send-button"
+                                class="assistant-send-button"
+                            >
+                                Enviar
+                                <span>➤</span>
+                            </button>
+                        </div>
+
+                        <div class="assistant-composer-footer">
+                            <span>Até 10.000 caracteres por mensagem.</span>
+                            <span>
+                                {% if assistant_ai_enabled %}
+                                    Respostas geradas pelo {{ assistant_provider_name }}.
+                                {% else %}
+                                    Inteligência artificial desativada.
+                                {% endif %}
+                            </span>
+                        </div>
+                    </form>
+                </section>
+            </section>
+
+            <div
+                id="assistant-feedback"
+                class="feedback"
+                role="alert"
+                aria-live="polite"
+            ></div>
+
+            <footer class="dashboard-footer">
+                KHODA <span>•</span> PLATAFORMA DE GESTÃO INTELIGENTE
+            </footer>
+        </main>
+    </div>
+</body>
+</html>

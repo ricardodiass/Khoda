@@ -1,6 +1,7 @@
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
 
@@ -41,6 +42,7 @@ def test_static_files_are_available(client: TestClient) -> None:
         "/static/js/suppliers.js",
         "/static/js/products.js",
         "/static/js/categories.js",
+        "/static/js/assistant.js",
         "/static/img/khoda-bear.svg",
     ]
 
@@ -153,10 +155,7 @@ def test_suppliers_page_rejects_non_admin_user(
     response = client.get("/dashboard/suppliers")
 
     assert response.status_code == 403
-    assert response.json()["detail"] == (
-        "Acesso permitido somente a administradores."
-    )
-
+    assert response.json()["detail"] == ("Acesso permitido somente a administradores.")
 
 
 def test_products_page_redirects_unauthenticated_user(
@@ -226,10 +225,7 @@ def test_products_page_rejects_non_admin_user(
     response = client.get("/dashboard/products")
 
     assert response.status_code == 403
-    assert response.json()["detail"] == (
-        "Acesso permitido somente a administradores."
-    )
-
+    assert response.json()["detail"] == ("Acesso permitido somente a administradores.")
 
 
 def test_categories_page_redirects_unauthenticated_user(
@@ -300,10 +296,7 @@ def test_categories_page_rejects_non_admin_user(
     response = client.get("/dashboard/categories")
 
     assert response.status_code == 403
-    assert response.json()["detail"] == (
-        "Acesso permitido somente a administradores."
-    )
-
+    assert response.json()["detail"] == ("Acesso permitido somente a administradores.")
 
 
 def test_category_and_supplier_scripts_support_deletion(
@@ -313,7 +306,82 @@ def test_category_and_supplier_scripts_support_deletion(
         response = client.get(f"/static/js/{filename}")
 
         assert response.status_code == 200
-        assert 'createActionButton(' in response.text
+        assert "createActionButton(" in response.text
         assert '"Excluir"' in response.text
         assert 'method: "DELETE"' in response.text
-        assert 'pending' in response.text
+        assert "pending" in response.text
+
+
+def test_assistant_page_redirects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/dashboard/assistant",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_assistant_page_loads_for_authenticated_user(
+    client: TestClient,
+    db_session: Session,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(settings, "ai_provider", "ollama")
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/assistant")
+
+    assert response.status_code == 200
+    assert "Assistente Khoda | Khoda" in response.text
+    assert "IA configurada" in response.text
+    assert "Ollama" in response.text
+    assert "IA não conectada" not in response.text
+    assert "As respostas de IA ainda não estão disponíveis." not in response.text
+    assert 'id="assistant-message-form"' in response.text
+    assert 'id="conversation-list"' in response.text
+    assert 'id="assistant-messages"' in response.text
+    assert "/static/js/assistant.js" in response.text
+
+
+def test_assistant_page_rejects_non_admin_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user = User(
+        name="Usuário Comum",
+        email="assistant-user@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=False,
+    )
+
+    db_session.add(user)
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "assistant-user@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/assistant")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == ("Acesso permitido somente a administradores.")

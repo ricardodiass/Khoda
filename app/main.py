@@ -6,9 +6,11 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+import app.modules.assistant.models  # noqa: F401
 import app.modules.inventory.models  # noqa: F401
 from app.core.config import settings
 from app.core.database import get_db
+from app.modules.assistant.routes import router as assistant_router
 from app.modules.authentication.routes import router as auth_router
 from app.modules.categories.routes import router as categories_router
 from app.modules.products.routes import router as products_router
@@ -32,6 +34,7 @@ app.mount(
 
 app.include_router(web_router)
 app.include_router(auth_router)
+app.include_router(assistant_router)
 app.include_router(categories_router)
 app.include_router(store_router)
 app.include_router(products_router)
