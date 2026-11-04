@@ -40,6 +40,7 @@ def test_static_files_are_available(client: TestClient) -> None:
         "/static/js/dashboard.js",
         "/static/js/suppliers.js",
         "/static/js/products.js",
+        "/static/js/categories.js",
         "/static/img/khoda-bear.svg",
     ]
 
@@ -81,6 +82,7 @@ def test_dashboard_loads_for_authenticated_user(
     assert "Visão geral" in response.text
     assert "Produtos cadastrados" in response.text
     assert 'href="/dashboard/products"' in response.text
+    assert 'href="/dashboard/categories"' in response.text
     assert 'id="logout-button"' in response.text
 
 
@@ -227,3 +229,91 @@ def test_products_page_rejects_non_admin_user(
     assert response.json()["detail"] == (
         "Acesso permitido somente a administradores."
     )
+
+
+
+def test_categories_page_redirects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/dashboard/categories",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_categories_page_loads_for_authenticated_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/categories")
+
+    assert response.status_code == 200
+    assert "Categorias | Khoda" in response.text
+    assert 'id="new-category-button"' in response.text
+    assert 'id="category-search"' in response.text
+    assert 'id="category-list"' in response.text
+    assert 'id="category-form"' in response.text
+    assert 'id="category-parent"' in response.text
+    assert "/static/js/categories.js" in response.text
+
+
+def test_categories_page_rejects_non_admin_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user = User(
+        name="Usuário Comum",
+        email="user@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=False,
+    )
+
+    db_session.add(user)
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "user@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/categories")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Acesso permitido somente a administradores."
+    )
+
+
+
+def test_category_and_supplier_scripts_support_deletion(
+    client: TestClient,
+) -> None:
+    for filename in ("categories.js", "suppliers.js"):
+        response = client.get(f"/static/js/{filename}")
+
+        assert response.status_code == 200
+        assert 'createActionButton(' in response.text
+        assert '"Excluir"' in response.text
+        assert 'method: "DELETE"' in response.text
+        assert 'pending' in response.text

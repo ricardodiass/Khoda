@@ -1495,3 +1495,77 @@ input {
         flex-direction: column;
     }
 }
+
+/* ========================================
+   KHODA - CATEGORY MANAGEMENT
+======================================== */
+
+.supplier-form-grid select {
+    width: 100%;
+    min-width: 0;
+    min-height: 45px;
+    padding: 0 13px;
+    outline: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #100e18;
+    color: var(--text);
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+    transition: border-color 160ms, box-shadow 160ms;
+}
+
+.supplier-form-grid select:focus {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px #914dff20;
+}
+
+.category-hierarchy-label {
+    color: #a99abf;
+    font-size: 9px;
+}
+
+#category-list td:first-child {
+    min-width: 180px;
+}
+
+#category-list td:first-child strong {
+    overflow-wrap: anywhere;
+}
+
+#category-list .supplier-actions {
+    flex-wrap: wrap;
+}
+
+#category-form-panel .supplier-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 480px) {
+    #category-form-panel .supplier-form-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ========================================
+   KHODA - DANGEROUS ACTIONS
+======================================== */
+
+.delete-action-button {
+    border-color: #ff777f55;
+    background: #ff777f0d;
+    color: #ff9298;
+}
+
+.delete-action-button:hover {
+    border-color: #ff777f;
+    background: #ff777f20;
+}
+
+.confirm-action-button.is-danger {
+    border-color: #d94b57;
+    background: linear-gradient(105deg, #a92f3c, #d94b57);
+    color: #fff;
+    box-shadow: 0 5px 18px #d94b5733;
+}

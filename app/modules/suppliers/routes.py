@@ -11,7 +11,7 @@ from app.modules.authentication.dependencies import (
     require_csrf,
 )
 from app.modules.authentication.models import User
-from app.modules.suppliers.models import Supplier
+from app.modules.suppliers.models import Supplier, SupplierVariant
 from app.modules.suppliers.schemas import (
     SupplierCreate,
     SupplierResponse,
@@ -139,3 +139,43 @@ def update_supplier(
     db.refresh(supplier)
 
     return supplier
+
+
+
+@router.delete(
+    "/{supplier_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_supplier(
+    supplier_id: int,
+    db: DatabaseSession,
+    admin: AdminUser,
+    csrf: CsrfValidated,
+) -> None:
+    supplier = get_supplier_or_404(db, supplier_id)
+
+    offer_id = db.scalar(
+        select(SupplierVariant.id)
+        .where(SupplierVariant.supplier_id == supplier.id)
+        .limit(1)
+    )
+
+    if offer_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Não é possível excluir um fornecedor "
+                "que possui ofertas de produtos associadas."
+            ),
+        )
+
+    db.delete(supplier)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Não foi possível excluir o fornecedor.",
+        ) from None

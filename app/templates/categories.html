@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0912">
+    <title>Categorias | Khoda</title>
+    <link rel="icon" href="/static/img/khoda-bear.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script src="/static/js/categories.js" defer></script>
+</head>
+<body class="dashboard-page">
+    <div class="dashboard-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <img src="/static/img/khoda-bear.svg" alt="Khoda">
+                <span>khoda<span class="brand-dot">.</span></span>
+            </div>
+
+            <nav class="sidebar-navigation">
+                <span class="sidebar-label">MENU PRINCIPAL</span>
+                <a href="/dashboard" class="nav-link">
+                    <span class="nav-icon">◈</span> Visão geral
+                </a>
+
+                <span class="sidebar-label">GESTÃO DA LOJA</span>
+                <a href="/dashboard/products" class="nav-link">
+                    <span class="nav-icon">▦</span> Produtos
+                </a>
+                <a href="/dashboard/categories" class="nav-link active">
+                    <span class="nav-icon">▤</span> Categorias
+                </a>
+                <span class="nav-link is-disabled">▧ Estoque</span>
+                <a href="/dashboard/suppliers" class="nav-link">
+                    <span class="nav-icon">♧</span> Fornecedores
+                </a>
+                <span class="nav-link is-disabled">▣ Pedidos</span>
+
+                <span class="sidebar-label">INTELIGÊNCIA</span>
+                <span class="nav-link is-disabled">✧ Assistente Khoda</span>
+                <span class="nav-link is-disabled">▥ Relatórios</span>
+            </nav>
+
+            <div class="sidebar-bottom">
+                <div class="sidebar-user">
+                    <div class="user-avatar">{{ user.name[0]|upper }}</div>
+                    <div class="user-details">
+                        <strong>{{ user.name }}</strong>
+                        <span>Administrador</span>
+                    </div>
+                </div>
+                <button type="button" id="logout-button" class="logout-button">
+                    ↪ Sair da conta
+                </button>
+            </div>
+        </aside>
+
+        <main class="dashboard-main">
+            <header class="dashboard-header">
+                <div>
+                    <span class="eyebrow">GESTÃO DA LOJA</span>
+                    <h1>Categorias</h1>
+                </div>
+                <span class="header-user">
+                    <span class="user-status"></span>
+                    {{ user.name }}
+                </span>
+            </header>
+
+            <section class="suppliers-toolbar">
+                <div>
+                    <h2>Suas categorias</h2>
+                    <p>
+                        Organize seus produtos em categorias e subcategorias.
+                    </p>
+                </div>
+                <button
+                    type="button"
+                    id="new-category-button"
+                    class="login-button"
+                >
+                    + Nova categoria
+                </button>
+            </section>
+
+            <section class="supplier-filters">
+                <input
+                    type="search"
+                    id="category-search"
+                    placeholder="Pesquisar categorias..."
+                >
+                <select id="category-status">
+                    <option value="all">Todas as situações</option>
+                    <option value="true">Ativas</option>
+                    <option value="false">Inativas</option>
+                </select>
+            </section>
+
+            <section class="supplier-table-container">
+                <div class="supplier-table-header">
+                    <h3>Lista de categorias</h3>
+                    <span id="category-count">Carregando...</span>
+                </div>
+
+                <div class="supplier-table-scroll">
+                    <table class="supplier-table">
+                        <thead>
+                            <tr>
+                                <th>Categoria</th>
+                                <th>Descrição</th>
+                                <th>Categoria principal</th>
+                                <th>Situação</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="category-list">
+                            <tr>
+                                <td colspan="5">Carregando categorias...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section
+                id="category-form-panel"
+                class="supplier-form-panel"
+                hidden
+            >
+                <div class="supplier-form-heading">
+                    <div>
+                        <span class="eyebrow">CADASTRO</span>
+                        <h2 id="category-form-title">Nova categoria</h2>
+                    </div>
+                    <button
+                        type="button"
+                        id="close-category-form"
+                        class="text-button"
+                    >
+                        Fechar
+                    </button>
+                </div>
+
+                <form id="category-form">
+                    <input type="hidden" id="category-id">
+
+                    <div class="supplier-form-grid">
+                        <label>
+                            Nome da categoria *
+                            <input
+                                id="category-name"
+                                name="name"
+                                maxlength="120"
+                                required
+                            >
+                        </label>
+
+                        <label>
+                            Categoria principal
+                            <select id="category-parent" name="parent_id">
+                                <option value="">Categoria principal</option>
+                            </select>
+                        </label>
+                    </div>
+
+                    <label class="supplier-notes-label">
+                        Descrição
+                        <textarea
+                            id="category-description"
+                            name="description"
+                            rows="3"
+                        ></textarea>
+                    </label>
+
+                    <div id="category-feedback" class="feedback" role="alert"></div>
+
+                    <div class="supplier-form-actions">
+                        <button
+                            type="button"
+                            id="cancel-category-form"
+                            class="secondary-button"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="submit"
+                            id="save-category-button"
+                            class="login-button"
+                        >
+                            Salvar categoria
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <div
+                id="category-confirmation"
+                class="confirmation-overlay"
+                hidden
+                aria-hidden="true"
+            >
+                <div
+                    class="confirmation-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="category-confirmation-title"
+                    aria-describedby="category-confirmation-message"
+                >
+                    <div class="confirmation-icon">
+                        <span>!</span>
+                    </div>
+
+                    <span class="eyebrow">GESTÃO DE CATEGORIAS</span>
+
+                    <h2 id="category-confirmation-title">
+                        Alterar situação?
+                    </h2>
+
+                    <p id="category-confirmation-message">
+                        Confirme a alteração da situação desta categoria.
+                    </p>
+
+                    <div class="confirmation-actions">
+                        <button
+                            type="button"
+                            id="cancel-category-confirmation"
+                            class="secondary-button"
+                        >
+                            Cancelar
+                        </button>
+
+                        <button
+                            type="button"
+                            id="confirm-category-action"
+                            class="confirm-action-button"
+                        >
+                            Confirmar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="dashboard-feedback" class="feedback" role="alert"></div>
+
+            <footer class="dashboard-footer">
+                KHODA <span>•</span> PLATAFORMA DE GESTÃO INTELIGENTE
+            </footer>
+        </main>
+    </div>
+</body>
+</html>

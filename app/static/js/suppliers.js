@@ -14,6 +14,7 @@ const confirmActionButton = document.querySelector("#confirm-supplier-action");
 const cancelConfirmationButton = document.querySelector("#cancel-supplier-confirmation");
 
 let pendingSupplier = null;
+let pendingSupplierAction = "status";
 let confirmationReturnFocus = null;
 
 let suppliers = [];
@@ -59,7 +60,7 @@ async function apiRequest(url, options = {}) {
         ...options.headers,
     };
 
-    if (["POST", "PATCH"].includes(options.method)) {
+    if (["POST", "PATCH", "DELETE"].includes(options.method)) {
         const csrfToken = getCookie("loja_csrf");
 
         if (!csrfToken) {
@@ -213,7 +214,15 @@ function renderSuppliers() {
 
         statusButton.dataset.id = supplier.id;
 
-        actions.append(editButton, statusButton);
+        const deleteButton = createActionButton(
+            "Excluir",
+            "delete",
+            "supplier-action-button",
+        );
+        deleteButton.dataset.id = supplier.id;
+        deleteButton.classList.add("delete-action-button");
+
+        actions.append(editButton, statusButton, deleteButton);
         actionsCell.append(actions);
 
         row.append(
@@ -354,23 +363,36 @@ async function saveSupplier(event) {
     }
 }
 
-function openSupplierConfirmation(supplier) {
+function openSupplierConfirmation(supplier, action = "status") {
     pendingSupplier = supplier;
+    pendingSupplierAction = action;
     confirmationReturnFocus = document.activeElement;
 
-    const activating = !supplier.is_active;
+    confirmActionButton.classList.toggle("is-danger", action === "delete");
 
-    confirmationTitle.textContent = activating
-        ? "Reativar fornecedor?"
-        : "Desativar fornecedor?";
+    if (action === "delete") {
+        confirmationTitle.textContent = "Excluir fornecedor permanentemente?";
+        confirmationMessage.textContent =
+            `${supplier.name} será excluído permanentemente. `
+            + "Essa ação não pode ser desfeita. Fornecedores com ofertas "
+            + "de produtos associadas não podem ser excluídos.";
 
-    confirmationMessage.textContent = activating
-        ? `${supplier.name} voltará a aparecer na lista de fornecedores ativos e poderá ser utilizado normalmente.`
-        : `${supplier.name} deixará de aparecer na lista de ativos, mas seus dados e histórico serão preservados. Você poderá reativá-lo quando quiser.`;
+        confirmActionButton.textContent = "Excluir fornecedor";
+    } else {
+        const activating = !supplier.is_active;
 
-    confirmActionButton.textContent = activating
-        ? "Reativar fornecedor"
-        : "Desativar fornecedor";
+        confirmationTitle.textContent = activating
+            ? "Reativar fornecedor?"
+            : "Desativar fornecedor?";
+
+        confirmationMessage.textContent = activating
+            ? `${supplier.name} voltará a aparecer na lista de fornecedores ativos e poderá ser utilizado normalmente.`
+            : `${supplier.name} deixará de aparecer na lista de ativos, mas seus dados e histórico serão preservados. Você poderá reativá-lo quando quiser.`;
+
+        confirmActionButton.textContent = activating
+            ? "Reativar fornecedor"
+            : "Desativar fornecedor";
+    }
 
     confirmationOverlay.hidden = false;
     confirmationOverlay.setAttribute("aria-hidden", "false");
@@ -381,6 +403,7 @@ function closeSupplierConfirmation() {
     confirmationOverlay.hidden = true;
     confirmationOverlay.setAttribute("aria-hidden", "true");
     pendingSupplier = null;
+    pendingSupplierAction = "status";
 
     if (confirmationReturnFocus?.isConnected) {
         confirmationReturnFocus.focus();
@@ -395,28 +418,38 @@ async function confirmSupplierStatus() {
     }
 
     const supplier = pendingSupplier;
+    const action = pendingSupplierAction;
     const activating = !supplier.is_active;
 
     confirmActionButton.disabled = true;
-    confirmActionButton.textContent = activating
-        ? "Reativando..."
-        : "Desativando...";
+    confirmActionButton.textContent = action === "delete"
+        ? "Excluindo..."
+        : activating
+            ? "Reativando..."
+            : "Desativando...";
 
     try {
-        await apiRequest(`/suppliers/${supplier.id}`, {
-            method: "PATCH",
-            body: JSON.stringify({is_active: activating}),
-        });
+        if (action === "delete") {
+            await apiRequest(`/suppliers/${supplier.id}`, {
+                method: "DELETE",
+            });
+        } else {
+            await apiRequest(`/suppliers/${supplier.id}`, {
+                method: "PATCH",
+                body: JSON.stringify({is_active: activating}),
+            });
+        }
 
         closeSupplierConfirmation();
         await loadSuppliers();
 
-        showFeedback(
-            dashboardFeedback,
-            activating
+        const message = action === "delete"
+            ? "Fornecedor excluído permanentemente."
+            : activating
                 ? "Fornecedor reativado com sucesso."
-                : "Fornecedor desativado com sucesso.",
-        );
+                : "Fornecedor desativado com sucesso.";
+
+        showFeedback(dashboardFeedback, message);
     } catch (error) {
         closeSupplierConfirmation();
         showFeedback(dashboardFeedback, error.message);
@@ -467,6 +500,11 @@ supplierList.addEventListener("click", async (event) => {
 
     if (button.dataset.action === "toggle-status") {
         await toggleSupplierStatus(supplier);
+        return;
+    }
+
+    if (button.dataset.action === "delete") {
+        openSupplierConfirmation(supplier, "delete");
     }
 });
 

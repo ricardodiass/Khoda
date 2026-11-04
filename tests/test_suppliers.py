@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session
 
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
+from app.modules.products.models import Product, ProductVariant
+from app.modules.suppliers.models import SupplierVariant
 
 TEST_PASSWORD = "Test-password-2026!"
 
@@ -102,6 +104,7 @@ def test_supplier_routes_require_authentication(
             "/suppliers/1",
             json={"name": "Fornecedor"},
         ),
+        client.delete("/suppliers/1"),
     ]
 
     assert all(response.status_code == 401 for response in responses)
@@ -126,6 +129,10 @@ def test_supplier_routes_require_superuser(
             json={"name": "Fornecedor"},
             headers=headers,
         ),
+        client.delete(
+            "/suppliers/1",
+            headers=headers,
+        ),
     ]
 
     assert all(response.status_code == 403 for response in responses)
@@ -137,7 +144,7 @@ def test_supplier_routes_require_superuser(
     )
 
 
-@pytest.mark.parametrize("method", ["POST", "PATCH"])
+@pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
 def test_supplier_write_requires_csrf(
     admin_client: tuple[TestClient, str],
     method: str,
@@ -326,9 +333,14 @@ def test_supplier_not_found(
         json={"name": "Fornecedor"},
         headers={"X-CSRF-Token": csrf_token},
     )
+    delete_response = client.delete(
+        "/suppliers/999",
+        headers={"X-CSRF-Token": csrf_token},
+    )
 
     assert get_response.status_code == 404
     assert patch_response.status_code == 404
+    assert delete_response.status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -375,3 +387,69 @@ def test_update_invalid_supplier(
     )
 
     assert response.status_code == 422
+
+
+
+def test_delete_supplier_without_offers(
+    admin_client: tuple[TestClient, str],
+) -> None:
+    client, csrf_token = admin_client
+
+    created = create_supplier(client, csrf_token)
+    supplier_id = created.json()["id"]
+
+    response = client.delete(
+        f"/suppliers/{supplier_id}",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 204
+
+    get_response = client.get(f"/suppliers/{supplier_id}")
+    assert get_response.status_code == 404
+
+
+def test_cannot_delete_supplier_with_product_offers(
+    admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = admin_client
+
+    created = create_supplier(client, csrf_token)
+    supplier_id = created.json()["id"]
+
+    product = Product(
+        name="Produto vinculado",
+        base_price=25,
+    )
+    db_session.add(product)
+    db_session.flush()
+
+    variant = ProductVariant(
+        product_id=product.id,
+        sku="KHD-SUPPLIER-DELETE-001",
+    )
+    db_session.add(variant)
+    db_session.flush()
+
+    db_session.add(
+        SupplierVariant(
+            supplier_id=supplier_id,
+            variant_id=variant.id,
+        )
+    )
+    db_session.commit()
+
+    response = client.delete(
+        f"/suppliers/{supplier_id}",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "Não é possível excluir um fornecedor "
+        "que possui ofertas de produtos associadas."
+    )
+
+    get_response = client.get(f"/suppliers/{supplier_id}")
+    assert get_response.status_code == 200

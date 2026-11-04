@@ -122,3 +122,37 @@ def products_page(
         name="products.html",
         context={"user": user_session.user},
     )
+
+
+@router.get(
+    "/dashboard/categories",
+    response_class=HTMLResponse,
+    response_model=None,
+    include_in_schema=False,
+)
+def categories_page(
+    request: Request,
+    db: DatabaseSession,
+) -> HTMLResponse | RedirectResponse:
+    session_token = request.cookies.get(SESSION_COOKIE_NAME)
+
+    user_session = (
+        get_active_session(db, session_token)
+        if session_token
+        else None
+    )
+
+    if user_session is None:
+        return RedirectResponse(url="/", status_code=303)
+
+    if not user_session.user.is_superuser:
+        raise HTTPException(
+            status_code=403,
+            detail="Acesso permitido somente a administradores.",
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="categories.html",
+        context={"user": user_session.user},
+    )
