@@ -7,7 +7,7 @@
     <title>Produtos | Khoda</title>
     <link rel="icon" href="/static/img/khoda-bear.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/static/css/app.css">
-    <script src="/static/js/products.js?v=20261105-2" defer></script>
+    <script src="/static/js/products.js?v=20261105-3" defer></script>
 </head>
 
 <body class="dashboard-page">
@@ -171,6 +171,53 @@
                 </div>
             </form>
         </section>
+
+            <div
+                id="product-confirmation"
+                class="confirmation-overlay"
+                hidden
+                aria-hidden="true"
+            >
+                <div
+                    class="confirmation-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="product-confirmation-title"
+                    aria-describedby="product-confirmation-message"
+                >
+                    <div class="confirmation-icon">
+                        <span>!</span>
+                    </div>
+
+                    <span class="eyebrow">GESTÃO DE PRODUTOS</span>
+
+                    <h2 id="product-confirmation-title">
+                        Excluir produto?
+                    </h2>
+
+                    <p id="product-confirmation-message">
+                        O produto será desativado e seu histórico será preservado.
+                    </p>
+
+                    <div class="confirmation-actions">
+                        <button
+                            type="button"
+                            id="cancel-product-confirmation"
+                            class="secondary-button"
+                        >
+                            Cancelar
+                        </button>
+
+                        <button
+                            type="button"
+                            id="confirm-product-action"
+                            class="confirm-action-button is-danger"
+                        >
+                            Excluir produto
+                        </button>
+                    </div>
+                </div>
+            </div>
 
         <div id="dashboard-feedback" class="feedback" role="alert"></div>
 

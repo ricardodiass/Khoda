@@ -10,9 +10,18 @@ const productFeedback = document.querySelector("#product-feedback");
 const dashboardFeedback = document.querySelector("#dashboard-feedback");
 const saveButton = document.querySelector("#save-product-button");
 const logoutButton = document.querySelector("#logout-button");
+const confirmationOverlay = document.querySelector("#product-confirmation");
+const confirmationTitle = document.querySelector("#product-confirmation-title");
+const confirmationMessage = document.querySelector("#product-confirmation-message");
+const confirmActionButton = document.querySelector("#confirm-product-action");
+const cancelConfirmationButton = document.querySelector(
+    "#cancel-product-confirmation"
+);
 
 let products = [];
 let editingProductId = null;
+let pendingProduct = null;
+let confirmationReturnFocus = null;
 
 function getCookie(name) {
     const prefix = `${name}=`;
@@ -527,6 +536,67 @@ productForm.addEventListener("submit", saveProduct);
 productSearch.addEventListener("input", loadProducts);
 productStatus.addEventListener("change", loadProducts);
 
+function openProductConfirmation(product) {
+    pendingProduct = product;
+    confirmationReturnFocus = document.activeElement;
+
+    confirmationTitle.textContent = "Excluir produto?";
+    confirmationMessage.textContent =
+        `${product.name} será desativado junto com suas variantes. `
+        + "O histórico e os registros relacionados serão preservados.";
+
+    confirmActionButton.classList.add("is-danger");
+    confirmActionButton.textContent = "Excluir produto";
+
+    confirmationOverlay.hidden = false;
+    confirmationOverlay.setAttribute("aria-hidden", "false");
+
+    cancelConfirmationButton.focus();
+}
+
+function closeProductConfirmation() {
+    confirmationOverlay.hidden = true;
+    confirmationOverlay.setAttribute("aria-hidden", "true");
+
+    pendingProduct = null;
+    confirmActionButton.disabled = false;
+    confirmActionButton.textContent = "Excluir produto";
+
+    if (confirmationReturnFocus?.isConnected) {
+        confirmationReturnFocus.focus();
+    }
+
+    confirmationReturnFocus = null;
+}
+
+async function confirmProductDeletion() {
+    if (!pendingProduct) {
+        return;
+    }
+
+    const product = pendingProduct;
+
+    confirmActionButton.disabled = true;
+    confirmActionButton.textContent = "Excluindo...";
+
+    try {
+        await apiRequest(`/products/${product.id}`, {
+            method: "DELETE",
+        });
+
+        closeProductConfirmation();
+        await loadProducts();
+
+        showFeedback(
+            dashboardFeedback,
+            "Produto excluído. O histórico foi preservado.",
+        );
+    } catch (error) {
+        closeProductConfirmation();
+        showFeedback(dashboardFeedback, error.message);
+    }
+}
+
 productList.addEventListener("click", async (event) => {
     const button = event.target.closest("button[data-action]");
 
@@ -548,30 +618,29 @@ productList.addEventListener("click", async (event) => {
     }
 
     if (button.dataset.action === "delete") {
-        const confirmed = window.confirm(
-            `Excluir "${product.name}"? O produto será desativado e o histórico preservado.`
-        );
+        openProductConfirmation(product);
+    }
+});
 
-        if (!confirmed) {
-            return;
-        }
+confirmActionButton.addEventListener(
+    "click",
+    confirmProductDeletion,
+);
 
-        button.disabled = true;
+cancelConfirmationButton.addEventListener(
+    "click",
+    closeProductConfirmation,
+);
 
-        try {
-            await apiRequest(`/products/${product.id}`, {
-                method: "DELETE",
-            });
+confirmationOverlay.addEventListener("click", (event) => {
+    if (event.target === confirmationOverlay) {
+        closeProductConfirmation();
+    }
+});
 
-            await loadProducts();
-            showFeedback(
-                dashboardFeedback,
-                "Produto excluído. O histórico foi preservado.",
-            );
-        } catch (error) {
-            showFeedback(dashboardFeedback, error.message);
-            button.disabled = false;
-        }
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !confirmationOverlay.hidden) {
+        closeProductConfirmation();
     }
 });
 
