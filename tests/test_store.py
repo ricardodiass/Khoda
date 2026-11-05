@@ -92,9 +92,7 @@ def test_get_store_settings_not_found(
     response = client.get("/store/settings")
 
     assert response.status_code == 404
-    assert response.json()["detail"] == (
-        "Configurações da loja não encontradas."
-    )
+    assert response.json()["detail"] == ("Configurações da loja não encontradas.")
 
 
 def test_create_store_settings(

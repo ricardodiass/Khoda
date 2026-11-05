@@ -161,15 +161,10 @@ def list_categories(
         statement = statement.where(Category.is_active == is_active)
 
     if search is not None:
-        statement = statement.where(
-            Category.name.ilike(f"%{search.strip()}%")
-        )
+        statement = statement.where(Category.name.ilike(f"%{search.strip()}%"))
 
     statement = (
-        statement
-        .order_by(Category.name, Category.id)
-        .offset(offset)
-        .limit(limit)
+        statement.order_by(Category.name, Category.id).offset(offset).limit(limit)
     )
 
     return list(db.scalars(statement).all())
@@ -243,7 +238,6 @@ def update_category(
     return category
 
 
-
 @router.delete(
     "/{category_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -257,32 +251,24 @@ def delete_category(
     category = get_category_or_404(db, category_id)
 
     child_id = db.scalar(
-        select(Category.id)
-        .where(Category.parent_id == category.id)
-        .limit(1)
+        select(Category.id).where(Category.parent_id == category.id).limit(1)
     )
 
     if child_id is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail=(
-                "Não é possível excluir uma categoria "
-                "que possui subcategorias."
-            ),
+            detail=("Não é possível excluir uma categoria que possui subcategorias."),
         )
 
     product_id = db.scalar(
-        select(Product.id)
-        .where(Product.category_id == category.id)
-        .limit(1)
+        select(Product.id).where(Product.category_id == category.id).limit(1)
     )
 
     if product_id is not None:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
-                "Não é possível excluir uma categoria "
-                "que possui produtos associados."
+                "Não é possível excluir uma categoria que possui produtos associados."
             ),
         )
 

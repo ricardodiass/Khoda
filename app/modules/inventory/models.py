@@ -8,6 +8,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -33,6 +34,10 @@ class Inventory(Base):
             "quantity_reserved <= quantity_on_hand",
             name="ck_inventory_reserved_not_above_on_hand",
         ),
+        CheckConstraint(
+            "minimum_quantity >= 0",
+            name="ck_inventory_minimum_quantity_nonnegative",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -51,6 +56,13 @@ class Inventory(Base):
     )
 
     quantity_reserved: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0"),
+    )
+
+    minimum_quantity: Mapped[int] = mapped_column(
         Integer,
         nullable=False,
         default=0,
@@ -111,6 +123,12 @@ class InventoryMovement(Base):
         nullable=False,
     )
 
+    created_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     reason: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
@@ -135,4 +153,69 @@ class InventoryMovement(Base):
     variant: Mapped[ProductVariant] = relationship(
         "ProductVariant",
         back_populates="inventory_movements",
+    )
+
+
+class InventoryReservation(Base):
+    __tablename__ = "inventory_reservations"
+
+    __table_args__ = (
+        CheckConstraint(
+            "quantity > 0",
+            name="ck_inventory_reservations_quantity_positive",
+        ),
+        CheckConstraint(
+            "status IN ('ACTIVE', 'RELEASED', 'CONSUMED', 'EXPIRED')",
+            name="ck_inventory_reservations_status_valid",
+        ),
+        UniqueConstraint(
+            "order_id",
+            "variant_id",
+            name="uq_inventory_reservations_order_variant",
+        ),
+        Index(
+            "ix_inventory_reservations_status_expires_at",
+            "status",
+            "expires_at",
+        ),
+        Index(
+            "ix_inventory_reservations_variant_status",
+            "variant_id",
+            "status",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    order_id: Mapped[int] = mapped_column(
+        ForeignKey("orders.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    variant_id: Mapped[int] = mapped_column(
+        ForeignKey("product_variants.id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+
+    quantity: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="ACTIVE",
+        server_default=text("'ACTIVE'"),
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
     )

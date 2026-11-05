@@ -56,9 +56,7 @@ def test_login_success(client: TestClient, db_session: Session) -> None:
     assert csrf_cookie == data["csrf_token"]
 
     session_record = db_session.scalar(
-        select(UserSession).where(
-            UserSession.token_hash == hash_token(session_token)
-        )
+        select(UserSession).where(UserSession.token_hash == hash_token(session_token))
     )
 
     assert session_record is not None
@@ -78,6 +76,7 @@ def test_login_sets_secure_cookie_attributes(
     assert session_cookie is not None
     assert csrf_cookie is not None
     assert session_cookie != csrf_cookie
+
 
 def test_login_rejects_wrong_password(
     client: TestClient,
@@ -186,9 +185,7 @@ def test_logout_revokes_session(
     csrf_token = data["csrf_token"]
 
     session_record = db_session.scalar(
-        select(UserSession).where(
-            UserSession.token_hash == hash_token(session_token)
-        )
+        select(UserSession).where(UserSession.token_hash == hash_token(session_token))
     )
 
     assert session_record is not None

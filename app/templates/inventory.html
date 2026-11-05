@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0912">
+    <title>Estoque | Khoda</title>
+    <link rel="icon" href="/static/img/khoda-bear.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script src="/static/js/dashboard.js" defer></script>
+    <script src="/static/js/inventory.js" defer></script>
+</head>
+<body class="dashboard-page">
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <img src="/static/img/khoda-bear.svg" alt="Khoda">
+            <span>khoda<span class="brand-dot">.</span></span>
+        </div>
+
+        <nav class="sidebar-navigation">
+    <span class="sidebar-label">MENU PRINCIPAL</span>
+    <a href="/dashboard" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg></span> Visão geral</a>
+    <span class="sidebar-label">GESTÃO DA LOJA</span>
+    <a href="/dashboard/products" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="13" rx="2"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg></span> Produtos</a>
+    <a href="/dashboard/categories" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></span> Categorias</a>
+    <a href="/dashboard/inventory" class="nav-link active" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="m3 7 9 4v10l-9-4V7Z"/><path d="m21 7-9 4v10l9-4V7Z"/></svg></span> Estoque</a>
+    <a href="/dashboard/suppliers" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="13" height="11" rx="1.5"/><path d="M15.5 11h3l3 3v4h-6"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg></span> Fornecedores</a>
+    <a href="/dashboard/orders" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span> Pedidos</a>
+    <span class="sidebar-label">INTELIGÊNCIA</span>
+    <a href="/dashboard/assistant" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span> Assistente Khoda</a>
+    <a href="/dashboard/reports" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span> Relatórios</a>
+</nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-user">
+                <div class="user-avatar">{{ user.name[0]|upper }}</div>
+                <div class="user-details">
+                    <strong>{{ user.name }}</strong>
+                    <span>Administrador</span>
+                </div>
+            </div>
+            <button type="button" id="logout-button" class="logout-button">
+                ↪ Sair da conta
+            </button>
+        </div>
+    </aside>
+
+    <main class="dashboard-main">
+        <header class="dashboard-header">
+            <div>
+                <span class="eyebrow">GESTÃO DA LOJA</span>
+                <h1>Estoque</h1>
+            </div>
+            <span class="header-user">
+                <span class="user-status"></span>
+                {{ user.name }}
+            </span>
+        </header>
+
+        <section class="suppliers-toolbar">
+            <div>
+                <h2>Controle de estoque</h2>
+                <p>
+                    Acompanhe saldos, entradas, saídas e níveis mínimos
+                    das variantes mantidas pela loja.
+                </p>
+            </div>
+            <button type="button" id="refresh-inventory" class="secondary-button">
+                Atualizar dados
+            </button>
+        </section>
+
+        <section class="metrics-grid inventory-metrics">
+            <article class="metric-card">
+                <span class="metric-icon">▦</span>
+                <span class="metric-label">Variantes controladas</span>
+                <strong id="inventory-total-variants">—</strong>
+                <span class="metric-description">Com estoque próprio</span>
+            </article>
+
+            <article class="metric-card">
+                <span class="metric-icon">▣</span>
+                <span class="metric-label">Unidades físicas</span>
+                <strong id="inventory-total-on-hand">—</strong>
+                <span class="metric-description">Quantidade armazenada</span>
+            </article>
+
+            <article class="metric-card">
+                <span class="metric-icon">◈</span>
+                <span class="metric-label">Unidades disponíveis</span>
+                <strong id="inventory-total-available">—</strong>
+                <span class="metric-description">Descontadas as reservas</span>
+            </article>
+
+            <article class="metric-card inventory-alert-card">
+                <span class="metric-icon">!</span>
+                <span class="metric-label">Variantes com estoque baixo</span>
+                <strong id="inventory-low-stock">—</strong>
+                <span class="metric-description">No limite mínimo ou abaixo</span>
+            </article>
+        </section>
+
+        <section class="supplier-filters inventory-filters">
+            <input
+                type="search"
+                id="inventory-search"
+                placeholder="Pesquisar produto, SKU, tamanho ou cor..."
+            >
+            <select id="inventory-stock-filter">
+                <option value="all">Todos os níveis</option>
+                <option value="true">Estoque baixo</option>
+                <option value="false">Estoque normal</option>
+            </select>
+        </section>
+
+        <section class="supplier-table-container">
+            <div class="supplier-table-header">
+                <h3>Posição do estoque</h3>
+                <span id="inventory-count">Carregando...</span>
+            </div>
+
+            <div class="supplier-table-scroll">
+                <table class="supplier-table inventory-table">
+                    <thead>
+                        <tr>
+                            <th>Produto / Variante</th>
+                            <th>SKU</th>
+                            <th>Físico</th>
+                            <th>Reservado</th>
+                            <th>Disponível</th>
+                            <th>Mínimo</th>
+                            <th>Situação</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="inventory-list">
+                        <tr>
+                            <td colspan="8">Carregando estoque...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="movement-panel" class="supplier-form-panel" hidden>
+            <div class="supplier-form-heading">
+                <div>
+                    <span class="eyebrow">CONTROLE DE ESTOQUE</span>
+                    <h2 id="movement-form-title">Registrar movimentação</h2>
+                </div>
+                <button type="button" id="close-movement-form" class="text-button">
+                    Fechar
+                </button>
+            </div>
+
+            <form id="movement-form">
+                <input type="hidden" id="movement-variant-id">
+
+                <div class="supplier-form-grid">
+                    <label>
+                        Produto / variante
+                        <input id="movement-variant-label" readonly>
+                    </label>
+
+                    <label>
+                        Tipo de movimentação *
+                        <select id="movement-type" required>
+                            <option value="IN">Entrada</option>
+                            <option value="OUT">Saída</option>
+                            <option value="RETURN">Devolução</option>
+                            <option value="ADJUSTMENT_IN">Ajuste positivo</option>
+                            <option value="ADJUSTMENT_OUT">Ajuste negativo</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Quantidade *
+                        <input
+                            id="movement-quantity"
+                            type="number"
+                            min="1"
+                            max="1000000"
+                            step="1"
+                            required
+                        >
+                    </label>
+
+                    <label>
+                        Tipo de referência
+                        <select id="movement-reference-type">
+                            <option value="">Sem referência</option>
+                            <option value="PURCHASE">Compra</option>
+                            <option value="RETURN">Devolução</option>
+                            <option value="MANUAL">Registro manual</option>
+                            <option value="OTHER">Outro</option>
+                        </select>
+                    </label>
+
+                    <label>
+                        Identificador da referência
+                        <input id="movement-reference-id" type="number" min="1">
+                    </label>
+                </div>
+
+                <label class="supplier-notes-label">
+                    Motivo / observações
+                    <textarea
+                        id="movement-reason"
+                        rows="3"
+                        maxlength="1000"
+                        placeholder="Informe o motivo. Obrigatório para ajustes."
+                    ></textarea>
+                </label>
+
+                <div id="movement-feedback" class="feedback" role="alert"></div>
+
+                <div class="supplier-form-actions">
+                    <button
+                        type="button"
+                        id="cancel-movement-form"
+                        class="secondary-button"
+                    >
+                        Cancelar
+                    </button>
+                    <button type="submit" id="save-movement-button" class="login-button">
+                        Registrar movimentação
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section id="minimum-panel" class="supplier-form-panel" hidden>
+            <div class="supplier-form-heading">
+                <div>
+                    <span class="eyebrow">PLANEJAMENTO DE REPOSIÇÃO</span>
+                    <h2>Definir estoque mínimo</h2>
+                </div>
+                <button type="button" id="close-minimum-form" class="text-button">
+                    Fechar
+                </button>
+            </div>
+
+            <form id="minimum-form">
+                <input type="hidden" id="minimum-variant-id">
+
+                <div class="supplier-form-grid">
+                    <label>
+                        Produto / variante
+                        <input id="minimum-variant-label" readonly>
+                    </label>
+
+                    <label>
+                        Quantidade mínima *
+                        <input
+                            id="minimum-quantity"
+                            type="number"
+                            min="0"
+                            max="1000000"
+                            step="1"
+                            required
+                        >
+                    </label>
+                </div>
+
+                <div id="minimum-feedback" class="feedback" role="alert"></div>
+
+                <div class="supplier-form-actions">
+                    <button
+                        type="button"
+                        id="cancel-minimum-form"
+                        class="secondary-button"
+                    >
+                        Cancelar
+                    </button>
+                    <button type="submit" id="save-minimum-button" class="login-button">
+                        Salvar estoque mínimo
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section class="supplier-table-container inventory-history">
+            <div class="supplier-table-header">
+                <h3>Histórico de movimentações</h3>
+                <span id="movement-count">Carregando...</span>
+            </div>
+
+            <div class="supplier-table-scroll">
+                <table class="supplier-table">
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Produto</th>
+                            <th>SKU</th>
+                            <th>Movimentação</th>
+                            <th>Quantidade</th>
+                            <th>Responsável</th>
+                            <th>Motivo</th>
+                        </tr>
+                    </thead>
+                    <tbody id="movement-list">
+                        <tr>
+                            <td colspan="7">Carregando histórico...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <div id="dashboard-feedback" class="feedback" role="alert"></div>
+
+        <footer class="dashboard-footer">
+            KHODA <span>•</span> PLATAFORMA DE GESTÃO INTELIGENTE
+        </footer>
+    </main>
+</div>
+</body>
+</html>

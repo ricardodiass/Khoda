@@ -28,8 +28,7 @@ class Supplier(Base):
 
     __table_args__ = (
         CheckConstraint(
-            "default_lead_time_days IS NULL "
-            "OR default_lead_time_days >= 0",
+            "default_lead_time_days IS NULL OR default_lead_time_days >= 0",
             name="ck_suppliers_default_lead_time_nonnegative",
         ),
         Index("ix_suppliers_is_active", "is_active"),

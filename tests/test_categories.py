@@ -144,8 +144,7 @@ def test_category_routes_require_superuser(
     assert all(response.status_code == 403 for response in responses)
 
     assert all(
-        response.json()["detail"]
-        == "Acesso permitido somente a administradores."
+        response.json()["detail"] == "Acesso permitido somente a administradores."
         for response in responses
     )
 
@@ -461,8 +460,7 @@ def test_cannot_deactivate_category_with_active_children(
 
     assert response.status_code == 409
     assert response.json()["detail"] == (
-        "Não é possível desativar uma categoria "
-        "que possui subcategorias ativas."
+        "Não é possível desativar uma categoria que possui subcategorias ativas."
     )
 
 
@@ -529,9 +527,7 @@ def test_cannot_reactivate_child_under_inactive_parent(
     )
 
     assert response.status_code == 409
-    assert response.json()["detail"] == (
-        "A hierarquia possui uma categoria inativa."
-    )
+    assert response.json()["detail"] == ("A hierarquia possui uma categoria inativa.")
 
 
 def test_update_nonexistent_category(
@@ -547,7 +543,6 @@ def test_update_nonexistent_category(
     )
 
     assert response.status_code == 404
-
 
 
 def test_delete_category_without_relationships(
@@ -592,8 +587,7 @@ def test_cannot_delete_category_with_subcategories(
 
     assert response.status_code == 409
     assert response.json()["detail"] == (
-        "Não é possível excluir uma categoria "
-        "que possui subcategorias."
+        "Não é possível excluir uma categoria que possui subcategorias."
     )
 
 
@@ -622,8 +616,7 @@ def test_cannot_delete_category_with_products(
 
     assert response.status_code == 409
     assert response.json()["detail"] == (
-        "Não é possível excluir uma categoria "
-        "que possui produtos associados."
+        "Não é possível excluir uma categoria que possui produtos associados."
     )
 
     get_response = client.get(f"/categories/{category_id}")

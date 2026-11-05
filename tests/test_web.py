@@ -385,3 +385,232 @@ def test_assistant_page_rejects_non_admin_user(
 
     assert response.status_code == 403
     assert response.json()["detail"] == ("Acesso permitido somente a administradores.")
+
+
+def test_inventory_page_redirects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/dashboard/inventory",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_inventory_page_loads_for_authenticated_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/inventory")
+
+    assert response.status_code == 200
+    assert "Estoque | Khoda" in response.text
+    assert 'id="inventory-list"' in response.text
+    assert 'id="movement-form"' in response.text
+    assert 'id="minimum-form"' in response.text
+    assert 'id="movement-list"' in response.text
+    assert "/static/js/inventory.js" in response.text
+
+
+def test_inventory_page_rejects_non_admin_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user = User(
+        name="Usuário Comum",
+        email="inventory-user@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=False,
+    )
+
+    db_session.add(user)
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "inventory-user@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/inventory")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == ("Acesso permitido somente a administradores.")
+
+
+def test_inventory_static_script_is_available(
+    client: TestClient,
+) -> None:
+    response = client.get("/static/js/inventory.js")
+
+    assert response.status_code == 200
+    assert "loadInventory" in response.text
+    assert "/inventory/summary" in response.text
+    assert "X-CSRF-Token" in response.text
+
+
+def test_reports_page_redirects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/dashboard/reports",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_reports_page_loads_for_authenticated_admin(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/reports")
+
+    assert response.status_code == 200
+    assert "Relatórios | Khoda" in response.text
+    assert 'id="report-start-date"' in response.text
+    assert 'id="report-total-orders"' in response.text
+    assert 'id="report-top-products"' in response.text
+    assert 'id="report-stock-list"' in response.text
+    assert 'id="export-summary"' in response.text
+    assert "/static/js/reports.js" in response.text
+
+
+def test_reports_page_rejects_non_admin_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user = User(
+        name="Usuário Comum",
+        email="reports-user@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=False,
+    )
+
+    db_session.add(user)
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "reports-user@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/reports")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == ("Acesso permitido somente a administradores.")
+
+
+def test_reports_static_script_is_available(
+    client: TestClient,
+) -> None:
+    response = client.get("/static/js/reports.js")
+
+    assert response.status_code == 200
+    assert "/reports/summary" in response.text
+    assert "/reports/top-products" in response.text
+    assert "/reports/stock" in response.text
+    assert "/reports/export" in response.text
+
+
+def test_orders_page_loads_for_authenticated_admin(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/orders")
+
+    assert response.status_code == 200
+    assert "Pedidos | Khoda" in response.text
+    assert 'id="orders-list"' in response.text
+    assert 'id="orders-status-filter"' in response.text
+    assert 'id="order-details-panel"' in response.text
+    assert "/static/js/orders.js" in response.text
+
+
+def test_orders_page_rejects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/dashboard/orders",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_orders_page_rejects_non_admin_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user = User(
+        name="Usuário Comum",
+        email="orders-page-user@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=False,
+    )
+    db_session.add(user)
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "orders-page-user@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/orders")
+    assert response.status_code == 403

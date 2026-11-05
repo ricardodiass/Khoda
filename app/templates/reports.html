@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0b0912">
+    <title>Relatórios | Khoda</title>
+    <link rel="icon" href="/static/img/khoda-bear.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/static/css/app.css">
+    <script src="/static/js/dashboard.js" defer></script>
+    <script src="/static/js/reports.js" defer></script>
+</head>
+<body class="dashboard-page">
+<div class="dashboard-layout">
+    <aside class="sidebar">
+        <div class="sidebar-brand">
+            <img src="/static/img/khoda-bear.svg" alt="Khoda">
+            <span>khoda<span class="brand-dot">.</span></span>
+        </div>
+
+
+<nav class="sidebar-navigation">
+    <span class="sidebar-label">MENU PRINCIPAL</span>
+    <a href="/dashboard" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v12h14V9"/><path d="M9 21v-7h6v7"/></svg></span> Visão geral</a>
+    <span class="sidebar-label">GESTÃO DA LOJA</span>
+    <a href="/dashboard/products" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="13" rx="2"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg></span> Produtos</a>
+    <a href="/dashboard/categories" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></span> Categorias</a>
+    <a href="/dashboard/inventory" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="m3 7 9 4v10l-9-4V7Z"/><path d="m21 7-9 4v10l9-4V7Z"/></svg></span> Estoque</a>
+    <a href="/dashboard/suppliers" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="13" height="11" rx="1.5"/><path d="M15.5 11h3l3 3v4h-6"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg></span> Fornecedores</a>
+    <a href="/dashboard/orders" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span> Pedidos</a>
+    <span class="sidebar-label">INTELIGÊNCIA</span>
+    <a href="/dashboard/assistant" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"/><path d="m19 15 .9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z"/></svg></span> Assistente Khoda</a>
+    <a href="/dashboard/reports" class="nav-link active" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span> Relatórios</a>
+</nav>
+
+<div class="sidebar-bottom">
+    <div class="sidebar-user">
+        <div class="user-avatar">{{ user.name[0]|upper }}</div>
+        <div class="user-details">
+            <strong>{{ user.name }}</strong>
+            <span>Administrador</span>
+        </div>
+    </div>
+    <button type="button" id="logout-button" class="logout-button">
+        ↪ Sair da conta
+    </button>
+</div>
+</aside>
+
+<main class="dashboard-main">
+    <header class="dashboard-header">
+        <div>
+            <span class="eyebrow">INTELIGÊNCIA DA LOJA</span>
+            <h1>Relatórios</h1>
+        </div>
+        <button type="button" id="refresh-reports" class="secondary-button">
+            Atualizar relatórios
+        </button>
+    </header>
+
+    <div id="reports-feedback" class="feedback" role="status" aria-live="polite"></div>
+
+    <section class="supplier-form-panel reports-filter-panel">
+        <div class="supplier-form-heading">
+            <div>
+                <h2>Filtrar período</h2>
+                <p>Selecione o intervalo para consultar os indicadores.</p>
+            </div>
+            <span class="reports-period-note">
+                A data final é considerada integralmente.
+            </span>
+        </div>
+
+        <div class="reports-filter-grid">
+            <label for="report-start-date">
+                Data inicial
+                <input type="date" id="report-start-date">
+            </label>
+            <label for="report-end-date">
+                Data final
+                <input type="date" id="report-end-date">
+            </label>
+            <div class="reports-filter-actions">
+                <button type="button" id="apply-report-filters" class="login-button">
+                    Aplicar período
+                </button>
+                <button type="button" id="reset-report-filters" class="secondary-button">
+                    Limpar
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section class="dashboard-section reports-section">
+        <div class="section-heading">
+            <div>
+                <h2>Resumo dos pedidos</h2>
+                <p id="reports-period-label">
+                    Considerando todos os períodos disponíveis.
+                </p>
+            </div>
+            <button type="button" id="export-summary" class="secondary-button">
+                Exportar resumo CSV
+            </button>
+        </div>
+
+        <div class="metrics-grid reports-metrics">
+            <article class="metric-card">
+                <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>
+                <span class="metric-label">Pedidos registrados</span>
+                <strong id="report-total-orders">—</strong>
+                <span class="metric-description">Inclui todos os status</span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.7-.7-1.7-1-3-1-1.5 0-2.5.8-2.5 1.9 0 3 5.5 1.4 5.5 4.4 0 1.3-1.2 2.2-3 2.2-1.2 0-2.4-.4-3.2-1.2M12 5.5v13"/></svg></span>
+                <span class="metric-label">Valor dos pedidos</span>
+                <strong id="report-order-value">—</strong>
+                <span class="metric-description">Exclui pedidos cancelados</span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2"/></svg></span>
+                <span class="metric-label">Ticket médio</span>
+                <strong id="report-average-order">—</strong>
+                <span class="metric-description">Pedidos não cancelados</span>
+            </article>
+            <article class="metric-card">
+                <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="m3 7 9 4v10l-9-4V7Z"/><path d="m21 7-9 4v10l9-4V7Z"/></svg></span>
+                <span class="metric-label">Itens em pedidos</span>
+                <strong id="report-total-items">—</strong>
+                <span class="metric-description">Exclui pedidos cancelados</span>
+            </article>
+        </div>
+
+        <div class="supplier-table-container reports-status-container">
+            <div class="supplier-table-header">
+                <h3>Pedidos por status</h3>
+                <span id="report-status-count">—</span>
+            </div>
+            <div class="supplier-table-scroll">
+                <table class="supplier-table">
+                    <thead>
+                        <tr>
+                            <th>Status</th>
+                            <th>Quantidade</th>
+                        </tr>
+                    </thead>
+                    <tbody id="report-status-list">
+                        <tr>
+                            <td colspan="2">Carregando indicadores...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+        <section class="dashboard-section reports-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Produtos mais vendidos</h2>
+                    <p>Ranking por quantidade de unidades em pedidos não cancelados.</p>
+                </div>
+                <button type="button" id="export-products" class="secondary-button">
+                    Exportar produtos CSV
+                </button>
+            </div>
+
+            <div class="supplier-table-container">
+                <div class="supplier-table-header">
+                    <h3>Desempenho dos produtos</h3>
+                    <span id="report-products-count">Carregando...</span>
+                </div>
+                <div class="supplier-table-scroll">
+                    <table class="supplier-table">
+                        <thead>
+                            <tr>
+                                <th>Posição</th>
+                                <th>Produto</th>
+                                <th>SKU</th>
+                                <th>Quantidade</th>
+                                <th>Valor dos itens</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-top-products">
+                            <tr>
+                                <td colspan="5">Carregando produtos...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="dashboard-section reports-section">
+            <div class="section-heading">
+                <div>
+                    <h2>Posição atual do estoque</h2>
+                    <p>Saldo físico, reservas, disponibilidade e níveis mínimos.</p>
+                </div>
+                <button type="button" id="export-stock" class="secondary-button">
+                    Exportar estoque CSV
+                </button>
+            </div>
+
+            <div class="metrics-grid reports-stock-metrics">
+                <article class="metric-card">
+                    <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></span>
+                    <span class="metric-label">Variantes controladas</span>
+                    <strong id="report-stock-variants">—</strong>
+                    <span class="metric-description">Estoque próprio</span>
+                </article>
+
+                <article class="metric-card">
+                    <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="m3 7 9 4v10l-9-4V7Z"/><path d="m21 7-9 4v10l9-4V7Z"/></svg></span>
+                    <span class="metric-label">Unidades físicas</span>
+                    <strong id="report-stock-on-hand">—</strong>
+                    <span class="metric-description">Quantidade armazenada</span>
+                </article>
+
+                <article class="metric-card">
+                    <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></span>
+                    <span class="metric-label">Unidades disponíveis</span>
+                    <strong id="report-stock-available">—</strong>
+                    <span class="metric-description">Descontadas as reservas</span>
+                </article>
+
+                <article class="metric-card inventory-alert-card">
+                    <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg></span>
+                    <span class="metric-label">Estoque baixo</span>
+                    <strong id="report-stock-low">—</strong>
+                    <span class="metric-description">No mínimo ou abaixo</span>
+                </article>
+            </div>
+
+            <section class="supplier-filters reports-stock-filters">
+                <select id="report-stock-filter" aria-label="Filtrar nível de estoque">
+                    <option value="all">Todos os níveis</option>
+                    <option value="true">Estoque baixo</option>
+                    <option value="false">Estoque normal</option>
+                </select>
+                <span id="report-stock-count" class="reports-table-count">
+                    Carregando estoque...
+                </span>
+            </section>
+
+            <div class="supplier-table-container">
+                <div class="supplier-table-scroll">
+                    <table class="supplier-table inventory-table">
+                        <thead>
+                            <tr>
+                                <th>Produto</th>
+                                <th>SKU</th>
+                                <th>Tamanho / Cor</th>
+                                <th>Físico</th>
+                                <th>Reservado</th>
+                                <th>Disponível</th>
+                                <th>Mínimo</th>
+                                <th>Situação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-stock-list">
+                            <tr>
+                                <td colspan="8">Carregando estoque...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="reports-pagination">
+                    <button type="button" id="report-stock-previous" class="secondary-button">
+                        Anterior
+                    </button>
+                    <span id="report-stock-page">Página 1</span>
+                    <button type="button" id="report-stock-next" class="secondary-button">
+                        Próxima
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <footer class="dashboard-footer">
+            KHODA <span>•</span> PLATAFORMA DE GESTÃO INTELIGENTE
+        </footer>
+    </main>
+</div>
+</body>
+</html>

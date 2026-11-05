@@ -67,10 +67,7 @@ def list_suppliers(
         statement = statement.where(Supplier.is_active == is_active)
 
     statement = (
-        statement
-        .order_by(Supplier.name, Supplier.id)
-        .offset(offset)
-        .limit(limit)
+        statement.order_by(Supplier.name, Supplier.id).offset(offset).limit(limit)
     )
 
     return list(db.scalars(statement).all())
@@ -139,7 +136,6 @@ def update_supplier(
     db.refresh(supplier)
 
     return supplier
-
 
 
 @router.delete(

@@ -84,9 +84,7 @@ class CategoryUpdate(BaseModel):
     @model_validator(mode="after")
     def require_at_least_one_field(self) -> "CategoryUpdate":
         if not self.model_fields_set:
-            raise ValueError(
-                "Informe pelo menos um campo para atualizar."
-            )
+            raise ValueError("Informe pelo menos um campo para atualizar.")
 
         return self
 

@@ -138,8 +138,7 @@ def test_supplier_routes_require_superuser(
     assert all(response.status_code == 403 for response in responses)
 
     assert all(
-        response.json()["detail"]
-        == "Acesso permitido somente a administradores."
+        response.json()["detail"] == "Acesso permitido somente a administradores."
         for response in responses
     )
 
@@ -387,7 +386,6 @@ def test_update_invalid_supplier(
     )
 
     assert response.status_code == 422
-
 
 
 def test_delete_supplier_without_offers(

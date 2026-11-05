@@ -41,7 +41,7 @@ async function apiRequest(url, options = {}) {
         ...options.headers,
     };
 
-    if (["POST", "PATCH"].includes(options.method)) {
+    if (["POST", "PATCH", "DELETE"].includes(options.method)) {
         const csrfToken = getCookie("loja_csrf");
 
         if (!csrfToken) {
@@ -260,7 +260,17 @@ function renderProducts() {
         editButton.dataset.action = "edit";
         editButton.dataset.id = product.id;
 
-        actionsCell.append(editButton);
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Excluir";
+        deleteButton.className = "supplier-action-button product-delete-button";
+        deleteButton.dataset.action = "delete";
+        deleteButton.dataset.id = product.id;
+
+        const actions = document.createElement("div");
+        actions.className = "supplier-actions product-actions";
+        actions.append(editButton, deleteButton);
+        actionsCell.append(actions);
 
         row.append(
             nameCell,
@@ -312,6 +322,7 @@ function openNewProductForm() {
     editingProductId = null;
     productForm.reset();
     variantList.replaceChildren();
+    document.querySelector("#existing-variants").replaceChildren();
 
     productPanel.hidden = false;
     variantEditor.hidden = false;
@@ -325,6 +336,43 @@ function openNewProductForm() {
     addVariantRow();
 
     document.querySelector("#product-name").focus();
+}
+
+function renderExistingVariants(variants) {
+    const container = document.querySelector("#existing-variants");
+    container.replaceChildren();
+
+    if (!variants.length) {
+        const empty = document.createElement("p");
+        empty.textContent = "Nenhuma variante cadastrada.";
+        container.append(empty);
+        return;
+    }
+
+    const heading = document.createElement("strong");
+    heading.textContent = "Numerações cadastradas";
+    container.append(heading);
+
+    variants.forEach((variant) => {
+        const row = document.createElement("div");
+        row.className = "product-existing-variant";
+
+        const details = document.createElement("span");
+        details.textContent = [
+            variant.size ? `Nº ${variant.size}` : "Padrão",
+            variant.color,
+            variant.sku,
+        ].filter(Boolean).join(" · ");
+
+        const status = document.createElement("span");
+        status.className = variant.is_active
+            ? "supplier-status-badge active"
+            : "supplier-status-badge inactive";
+        status.textContent = variant.is_active ? "Ativa" : "Inativa";
+
+        row.append(details, status);
+        container.append(row);
+    });
 }
 
 function openEditProductForm(product) {
@@ -343,7 +391,8 @@ function openEditProductForm(product) {
     saveButton.textContent = "Salvar alterações";
 
     variantList.replaceChildren();
-    variantEditor.hidden = true;
+    renderExistingVariants(product.variants);
+    variantEditor.hidden = false;
 
     productPanel.hidden = false;
     clearFeedback(productFeedback);
@@ -355,6 +404,7 @@ function closeProductForm() {
     productPanel.hidden = true;
     productForm.reset();
     variantList.replaceChildren();
+    document.querySelector("#existing-variants").replaceChildren();
     clearFeedback(productFeedback);
     editingProductId = null;
 }
@@ -364,6 +414,33 @@ async function saveProduct(event) {
     clearFeedback(productFeedback);
 
     const isEditing = editingProductId !== null;
+    const variantsToAdd = collectVariants();
+    const currentProduct = products.find(
+        (product) => product.id === editingProductId
+    );
+
+    const existingSkus = new Set(
+        (currentProduct?.variants || []).map(
+            (variant) => variant.sku.toUpperCase()
+        )
+    );
+    const submittedSkus = new Set();
+
+    for (const variant of variantsToAdd) {
+        const sku = variant.sku?.toUpperCase();
+
+        if (!sku) {
+            showFeedback(productFeedback, "Informe o SKU de cada variante.");
+            return;
+        }
+
+        if (existingSkus.has(sku) || submittedSkus.has(sku)) {
+            showFeedback(productFeedback, `O SKU ${sku} já foi informado.`);
+            return;
+        }
+
+        submittedSkus.add(sku);
+    }
 
     const payload = {
         name: document.querySelector("#product-name").value.trim(),
@@ -374,21 +451,35 @@ async function saveProduct(event) {
     };
 
     if (!isEditing) {
-        payload.variants = collectVariants();
+        payload.variants = variantsToAdd;
     }
+
+    const productId = editingProductId;
+    let productUpdated = false;
 
     saveButton.disabled = true;
     saveButton.textContent = "Salvando...";
 
     try {
-        const url = isEditing
-            ? `/products/${editingProductId}`
-            : "/products";
+        if (isEditing) {
+            await apiRequest(`/products/${productId}`, {
+                method: "PATCH",
+                body: JSON.stringify(payload),
+            });
+            productUpdated = true;
 
-        await apiRequest(url, {
-            method: isEditing ? "PATCH" : "POST",
-            body: JSON.stringify(payload),
-        });
+            for (const variant of variantsToAdd) {
+                await apiRequest(`/products/${productId}/variants`, {
+                    method: "POST",
+                    body: JSON.stringify(variant),
+                });
+            }
+        } else {
+            await apiRequest("/products", {
+                method: "POST",
+                body: JSON.stringify(payload),
+            });
+        }
 
         closeProductForm();
         await loadProducts();
@@ -396,11 +487,17 @@ async function saveProduct(event) {
         showFeedback(
             dashboardFeedback,
             isEditing
-                ? "Produto atualizado com sucesso."
+                ? "Produto e variantes atualizados com sucesso."
                 : "Produto cadastrado com sucesso.",
         );
     } catch (error) {
-        showFeedback(productFeedback, error.message);
+        showFeedback(
+            productFeedback,
+            productUpdated
+                ? `Produto atualizado, mas houve falha ao adicionar variante: ${error.message}`
+                : error.message,
+        );
+        await loadProducts();
     } finally {
         saveButton.disabled = false;
         saveButton.textContent = isEditing
@@ -430,10 +527,10 @@ productForm.addEventListener("submit", saveProduct);
 productSearch.addEventListener("input", loadProducts);
 productStatus.addEventListener("change", loadProducts);
 
-productList.addEventListener("click", (event) => {
+productList.addEventListener("click", async (event) => {
     const button = event.target.closest("button[data-action]");
 
-    if (!button || button.dataset.action !== "edit") {
+    if (!button) {
         return;
     }
 
@@ -441,8 +538,40 @@ productList.addEventListener("click", (event) => {
         (item) => item.id === Number(button.dataset.id)
     );
 
-    if (product) {
+    if (!product) {
+        return;
+    }
+
+    if (button.dataset.action === "edit") {
         openEditProductForm(product);
+        return;
+    }
+
+    if (button.dataset.action === "delete") {
+        const confirmed = window.confirm(
+            `Excluir "${product.name}"? O produto será desativado e o histórico preservado.`
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        button.disabled = true;
+
+        try {
+            await apiRequest(`/products/${product.id}`, {
+                method: "DELETE",
+            });
+
+            await loadProducts();
+            showFeedback(
+                dashboardFeedback,
+                "Produto excluído. O histórico foi preservado.",
+            );
+        } catch (error) {
+            showFeedback(dashboardFeedback, error.message);
+            button.disabled = false;
+        }
     }
 });
 

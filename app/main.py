@@ -7,13 +7,19 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import app.modules.assistant.models  # noqa: F401
+import app.modules.customers.models  # noqa: F401
 import app.modules.inventory.models  # noqa: F401
+import app.modules.orders.models  # noqa: F401
 from app.core.config import settings
 from app.core.database import get_db
 from app.modules.assistant.routes import router as assistant_router
 from app.modules.authentication.routes import router as auth_router
 from app.modules.categories.routes import router as categories_router
+from app.modules.customers.routes import router as customers_router
+from app.modules.inventory.routes import router as inventory_router
+from app.modules.orders.routes import router as orders_router
 from app.modules.products.routes import router as products_router
+from app.modules.reports.routes import router as reports_router
 from app.modules.store.routes import router as store_router
 from app.modules.suppliers.routes import router as suppliers_router
 from app.web.routes import router as web_router
@@ -36,8 +42,12 @@ app.include_router(web_router)
 app.include_router(auth_router)
 app.include_router(assistant_router)
 app.include_router(categories_router)
+app.include_router(customers_router)
+app.include_router(inventory_router)
+app.include_router(orders_router)
 app.include_router(store_router)
 app.include_router(products_router)
+app.include_router(reports_router)
 app.include_router(suppliers_router)
 
 

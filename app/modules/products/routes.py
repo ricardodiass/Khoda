@@ -108,16 +108,9 @@ def list_products(
         statement = statement.where(Product.category_id == category_id)
 
     if search:
-        statement = statement.where(
-            Product.name.ilike(f"%{search.strip()}%")
-        )
+        statement = statement.where(Product.name.ilike(f"%{search.strip()}%"))
 
-    statement = (
-        statement
-        .order_by(Product.name, Product.id)
-        .offset(offset)
-        .limit(limit)
-    )
+    statement = statement.order_by(Product.name, Product.id).offset(offset).limit(limit)
 
     return list(db.scalars(statement).all())
 
@@ -149,8 +142,7 @@ def create_product(
     product = Product(
         **product_data,
         variants=[
-            ProductVariant(**variant.model_dump())
-            for variant in payload.variants
+            ProductVariant(**variant.model_dump()) for variant in payload.variants
         ],
     )
 
@@ -279,15 +271,10 @@ def update_product_variant(
     updates = payload.model_dump(exclude_unset=True)
     new_mode = updates.get("fulfillment_mode", variant.fulfillment_mode)
 
-    inventory = db.scalar(
-        select(Inventory).where(Inventory.variant_id == variant.id)
-    )
+    inventory = db.scalar(select(Inventory).where(Inventory.variant_id == variant.id))
 
     if new_mode == "SUPPLIER_DIRECT" and inventory is not None:
-        if (
-            inventory.quantity_on_hand > 0
-            or inventory.quantity_reserved > 0
-        ):
+        if inventory.quantity_on_hand > 0 or inventory.quantity_reserved > 0:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=(
@@ -309,3 +296,23 @@ def update_product_variant(
     db.refresh(variant)
 
     return variant
+
+
+@router.delete("/{product_id}", response_model=ProductResponse)
+def delete_product(
+    product_id: int,
+    db: DatabaseSession,
+    admin: AdminUser,
+    csrf: CsrfValidated,
+) -> Product:
+    product = get_product_or_404(db, product_id)
+
+    product.is_active = False
+
+    for variant in product.variants:
+        variant.is_active = False
+
+    commit_or_conflict(db)
+    db.refresh(product)
+
+    return product

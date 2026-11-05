@@ -24,9 +24,7 @@ if TYPE_CHECKING:
 class Category(Base):
     __tablename__ = "categories"
 
-    __table_args__ = (
-        Index("ix_categories_parent_id", "parent_id"),
-    )
+    __table_args__ = (Index("ix_categories_parent_id", "parent_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
 

@@ -44,9 +44,7 @@ class SupplierCreate(BaseModel):
         if value is None:
             return None
 
-        normalized = "".join(
-            character for character in value if character.isalnum()
-        )
+        normalized = "".join(character for character in value if character.isalnum())
 
         if not normalized:
             return None
@@ -108,9 +106,7 @@ class SupplierUpdate(BaseModel):
         if value is None:
             return None
 
-        normalized = "".join(
-            character for character in value if character.isalnum()
-        )
+        normalized = "".join(character for character in value if character.isalnum())
 
         if not normalized:
             return None
@@ -144,9 +140,7 @@ class SupplierUpdate(BaseModel):
     @model_validator(mode="after")
     def require_at_least_one_field(self) -> "SupplierUpdate":
         if not self.model_fields_set:
-            raise ValueError(
-                "Informe pelo menos um campo para atualizar."
-            )
+            raise ValueError("Informe pelo menos um campo para atualizar.")
 
         return self
 

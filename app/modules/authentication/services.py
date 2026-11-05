@@ -21,9 +21,7 @@ def authenticate_user(
 ) -> User | None:
     normalized_email = email.strip().lower()
 
-    user = db.scalar(
-        select(User).where(User.email == normalized_email)
-    )
+    user = db.scalar(select(User).where(User.email == normalized_email))
 
     if user is None or not user.is_active:
         return None

@@ -125,24 +125,17 @@ def test_create_product_creates_stock_only_for_own_stock(
     assert data["name"] == "Camiseta Khoda"
     assert len(data["variants"]) == 2
 
-    variants = {
-        variant["sku"]: variant
-        for variant in data["variants"]
-    }
+    variants = {variant["sku"]: variant for variant in data["variants"]}
 
     assert variants["KHD-CAM-001"]["fulfillment_mode"] == "OWN_STOCK"
     assert variants["KHD-CAM-002"]["fulfillment_mode"] == "SUPPLIER_DIRECT"
 
-    inventory_records = db_session.scalars(
-        select(Inventory)
-    ).all()
+    inventory_records = db_session.scalars(select(Inventory)).all()
 
     assert len(inventory_records) == 1
 
     own_stock_variant = db_session.scalar(
-        select(ProductVariant).where(
-            ProductVariant.sku == "KHD-CAM-001"
-        )
+        select(ProductVariant).where(ProductVariant.sku == "KHD-CAM-001")
     )
 
     assert own_stock_variant is not None
@@ -200,9 +193,7 @@ def test_update_empty_own_stock_variant_to_supplier_direct(
     product_id = create_response.json()["id"]
 
     variant = db_session.scalar(
-        select(ProductVariant).where(
-            ProductVariant.sku == "KHD-CAM-001"
-        )
+        select(ProductVariant).where(ProductVariant.sku == "KHD-CAM-001")
     )
 
     assert variant is not None
@@ -217,9 +208,7 @@ def test_update_empty_own_stock_variant_to_supplier_direct(
     assert response.json()["fulfillment_mode"] == "SUPPLIER_DIRECT"
 
     inventory = db_session.scalar(
-        select(Inventory).where(
-            Inventory.variant_id == variant.id
-        )
+        select(Inventory).where(Inventory.variant_id == variant.id)
     )
 
     assert inventory is None
@@ -241,17 +230,13 @@ def test_cannot_switch_to_supplier_direct_with_physical_stock(
     product_id = create_response.json()["id"]
 
     variant = db_session.scalar(
-        select(ProductVariant).where(
-            ProductVariant.sku == "KHD-CAM-001"
-        )
+        select(ProductVariant).where(ProductVariant.sku == "KHD-CAM-001")
     )
 
     assert variant is not None
 
     inventory = db_session.scalar(
-        select(Inventory).where(
-            Inventory.variant_id == variant.id
-        )
+        select(Inventory).where(Inventory.variant_id == variant.id)
     )
 
     assert inventory is not None
@@ -310,9 +295,7 @@ def test_create_standalone_own_stock_variant(
     variant_id = response.json()["id"]
 
     inventory = db_session.scalar(
-        select(Inventory).where(
-            Inventory.variant_id == variant_id
-        )
+        select(Inventory).where(Inventory.variant_id == variant_id)
     )
 
     assert inventory is not None
@@ -424,9 +407,7 @@ def test_switch_supplier_direct_to_own_stock(
     product_id = created.json()["id"]
 
     variant = db_session.scalar(
-        select(ProductVariant).where(
-            ProductVariant.sku == "KHD-CAM-002"
-        )
+        select(ProductVariant).where(ProductVariant.sku == "KHD-CAM-002")
     )
 
     assert variant is not None
@@ -482,3 +463,126 @@ def test_product_rejects_negative_price(
     )
 
     assert response.status_code == 422
+
+
+def test_product_supports_multiple_sizes_under_one_product(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf_token = login_test_user(client, db_session)
+    headers = {"X-CSRF-Token": csrf_token}
+
+    created = client.post(
+        "/products",
+        json={
+            "name": "Tênis com várias numerações",
+            "base_price": "299.90",
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.json()
+    product_id = created.json()["id"]
+
+    for size in ("38", "39", "40", "41", "42"):
+        response = client.post(
+            f"/products/{product_id}/variants",
+            json={
+                "sku": f"KHD-TEN-{size}",
+                "size": size,
+                "color": "Preto",
+                "price": "299.90",
+                "fulfillment_mode": "OWN_STOCK",
+            },
+            headers=headers,
+        )
+        assert response.status_code == 201, response.json()
+
+    detail = client.get(f"/products/{product_id}")
+
+    assert detail.status_code == 200
+    assert len(detail.json()["variants"]) == 5
+    assert {variant["size"] for variant in detail.json()["variants"]} == {
+        "38",
+        "39",
+        "40",
+        "41",
+        "42",
+    }
+
+
+def test_delete_product_deactivates_product_and_variants(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf_token = login_test_user(client, db_session)
+    headers = {"X-CSRF-Token": csrf_token}
+
+    created = client.post(
+        "/products",
+        json=product_payload(),
+        headers=headers,
+    )
+    assert created.status_code == 201, created.json()
+    product_id = created.json()["id"]
+
+    deleted = client.delete(
+        f"/products/{product_id}",
+        headers=headers,
+    )
+
+    assert deleted.status_code == 200, deleted.json()
+    assert deleted.json()["is_active"] is False
+    assert all(variant["is_active"] is False for variant in deleted.json()["variants"])
+
+    detail = client.get(f"/products/{product_id}")
+
+    assert detail.status_code == 200
+    assert detail.json()["is_active"] is False
+
+
+def test_delete_product_requires_csrf(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    login_test_user(client, db_session)
+
+    response = client.delete("/products/1")
+
+    assert response.status_code == 403
+
+
+def test_delete_product_deactivates_variants_and_preserves_inventory(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+    headers = {"X-CSRF-Token": csrf}
+
+    created = client.post(
+        "/products",
+        json=product_payload(),
+        headers=headers,
+    )
+    assert created.status_code == 201, created.json()
+
+    product_id = created.json()["id"]
+    variant_ids = [item["id"] for item in created.json()["variants"]]
+
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant_ids[0])
+    )
+    assert inventory is not None
+    inventory.quantity_on_hand = 6
+    db_session.commit()
+
+    response = client.delete(
+        f"/products/{product_id}",
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["is_active"] is False
+    assert all(not item["is_active"] for item in response.json()["variants"])
+
+    db_session.refresh(inventory)
+    assert inventory.quantity_on_hand == 6
