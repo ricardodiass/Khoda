@@ -36,10 +36,10 @@ def main() -> int:
             print("E-mail inválido.")
             return 1
 
-        password = getpass("Senha (mínimo 8 caracteres): ")
+        password = getpass("Senha (mínimo 12 caracteres): ")
         confirmation = getpass("Confirme a senha: ")
 
-        if len(password) < 8:
+        if len(password) < 12:
             print("A senha deve possuir pelo menos 12 caracteres.")
             return 1
 
