@@ -1,5 +1,6 @@
+(() => {
 const logoutButton = document.querySelector("#logout-button");
-const feedback = document.querySelector("#dashboard-feedback");
+const feedback = document.querySelector("#dashboard-feedback") || document.querySelector("#reports-feedback") || document.querySelector(".feedback");
 const updatedAt = document.querySelector("#dashboard-updated-at");
 
 const metricElements = {
@@ -80,14 +81,18 @@ async function refreshDashboardSummary() {
     }
 }
 
-refreshDashboardSummary();
-window.setInterval(refreshDashboardSummary, 30_000);
+const hasDashboardMetrics = Object.values(metricElements).some(Boolean);
 
-document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) {
-        refreshDashboardSummary();
-    }
-});
+if (hasDashboardMetrics) {
+    refreshDashboardSummary();
+    window.setInterval(refreshDashboardSummary, 30_000);
+
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+            refreshDashboardSummary();
+        }
+    });
+}
 
 logoutButton.addEventListener("click", async () => {
     logoutButton.disabled = true;
@@ -125,3 +130,4 @@ logoutButton.addEventListener("click", async () => {
         logoutButton.disabled = false;
     }
 });
+})();
