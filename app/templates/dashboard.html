@@ -8,7 +8,7 @@
 
     <link rel="icon" type="image/svg+xml" href="/static/img/khoda-bear.svg">
     <link rel="stylesheet" href="/static/css/app.css">
-    <script src="/static/js/dashboard.js" defer></script>
+    <script src="/static/js/dashboard.js?v=20261106-1" defer></script>
 </head>
 
 <body class="dashboard-page">
@@ -84,38 +84,38 @@
                 <div class="section-heading">
                     <div>
                         <h2>Resumo da loja</h2>
-                        <p>Indicadores que serão conectados aos dados da sua loja.</p>
+                        <p>Acompanhe os principais números da sua operação.</p>
                     </div>
-                    <span class="data-pending">INTEGRAÇÃO EM DESENVOLVIMENTO</span>
+                    <span class="data-pending" id="dashboard-updated-at">Carregando atualização...</span>
                 </div>
 
                 <div class="metrics-grid">
                     <article class="metric-card">
                         <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l1 13H5L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg></span>
                         <span class="metric-label">Produtos cadastrados</span>
-                        <strong>—</strong>
-                        <span class="metric-description">Aguardando integração</span>
+                        <strong id="metric-products">{{ summary.products }}</strong>
+                        <span class="metric-description">Total de produtos no catálogo</span>
                     </article>
 
                     <article class="metric-card">
                         <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span>
                         <span class="metric-label">Pedidos recebidos</span>
-                        <strong>—</strong>
-                        <span class="metric-description">Aguardando integração</span>
+                        <strong id="metric-orders">{{ summary.orders }}</strong>
+                        <span class="metric-description">Total de pedidos registrados</span>
                     </article>
 
                     <article class="metric-card">
                         <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-8 0v2"/><circle cx="12" cy="10" r="3"/><path d="M20 21v-2a4 4 0 0 0-3-3.87M17 4.13a4 4 0 0 1 0 7.75"/></svg></span>
                         <span class="metric-label">Fornecedores ativos</span>
-                        <strong>—</strong>
-                        <span class="metric-description">Aguardando integração</span>
+                        <strong id="metric-active-suppliers">{{ summary.active_suppliers }}</strong>
+                        <span class="metric-description">Fornecedores com cadastro ativo</span>
                     </article>
 
                     <article class="metric-card">
                         <span class="metric-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Z"/><path d="M3 7.5V17l9 4 9-4V7.5"/><path d="M12 12v9"/></svg></span>
                         <span class="metric-label">Itens em estoque</span>
-                        <strong>—</strong>
-                        <span class="metric-description">Aguardando integração</span>
+                        <strong id="metric-available-stock">{{ summary.available_stock }}</strong>
+                        <span class="metric-description">Unidades disponíveis para venda</span>
                     </article>
                 </div>
             </section>

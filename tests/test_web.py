@@ -1,9 +1,15 @@
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
+from app.modules.inventory.models import Inventory
+from app.modules.orders.models import Order
+from app.modules.products.models import Product, ProductVariant
+from app.modules.suppliers.models import Supplier
 
 TEST_PASSWORD = "Test-password-2026!"
 
@@ -86,6 +92,128 @@ def test_dashboard_loads_for_authenticated_user(
     assert 'href="/dashboard/products"' in response.text
     assert 'href="/dashboard/categories"' in response.text
     assert 'id="logout-button"' in response.text
+
+
+def test_dashboard_summary_requires_authentication(
+    client: TestClient,
+) -> None:
+    response = client.get("/dashboard/summary")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Autenticação necessária."
+
+
+def test_dashboard_summary_returns_current_database_metrics(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    active_product = Product(
+        name="Tênis Ativo",
+        base_price=Decimal("199.90"),
+        is_active=True,
+    )
+    inactive_product = Product(
+        name="Tênis Inativo",
+        base_price=Decimal("149.90"),
+        is_active=False,
+    )
+    db_session.add_all([active_product, inactive_product])
+    db_session.flush()
+
+    variant = ProductVariant(
+        product_id=active_product.id,
+        sku="DASH-001",
+        fulfillment_mode="OWN_STOCK",
+    )
+    db_session.add(variant)
+    db_session.flush()
+
+    inventory = Inventory(
+        variant_id=variant.id,
+        quantity_on_hand=12,
+        quantity_reserved=3,
+        minimum_quantity=2,
+    )
+
+    suppliers = [
+        Supplier(name="Fornecedor Ativo", is_active=True),
+        Supplier(name="Fornecedor Inativo", is_active=False),
+    ]
+
+    orders = [
+        Order(
+            order_number="DASH-ORDER-001",
+            subtotal=Decimal("100.00"),
+            total_amount=Decimal("100.00"),
+            status="PENDING",
+        ),
+        Order(
+            order_number="DASH-ORDER-002",
+            subtotal=Decimal("150.00"),
+            total_amount=Decimal("150.00"),
+            status="CANCELLED",
+        ),
+    ]
+
+    db_session.add_all([inventory, *suppliers, *orders])
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+    assert login_response.status_code == 200
+
+    first_response = client.get("/dashboard/summary")
+
+    assert first_response.status_code == 200
+    assert first_response.json() == {
+        "products": 2,
+        "orders": 2,
+        "active_suppliers": 1,
+        "available_stock": 9,
+    }
+    assert "no-store" in first_response.headers["cache-control"]
+
+    db_session.add(
+        Product(
+            name="Novo Produto",
+            base_price=Decimal("89.90"),
+        )
+    )
+    db_session.add(Supplier(name="Novo Fornecedor", is_active=True))
+    db_session.add(
+        Order(
+            order_number="DASH-ORDER-003",
+            subtotal=Decimal("80.00"),
+            total_amount=Decimal("80.00"),
+        )
+    )
+    inventory.quantity_on_hand = 20
+    db_session.commit()
+
+    second_response = client.get("/dashboard/summary")
+
+    assert second_response.status_code == 200
+    assert second_response.json() == {
+        "products": 3,
+        "orders": 3,
+        "active_suppliers": 2,
+        "available_stock": 17,
+    }
+
+    dashboard_response = client.get("/dashboard")
+
+    assert dashboard_response.status_code == 200
+    assert '<strong id="metric-products">3</strong>' in dashboard_response.text
+    assert '<strong id="metric-orders">3</strong>' in dashboard_response.text
+    assert '<strong id="metric-active-suppliers">2</strong>' in dashboard_response.text
+    assert '<strong id="metric-available-stock">17</strong>' in dashboard_response.text
 
 
 def test_suppliers_page_redirects_unauthenticated_user(

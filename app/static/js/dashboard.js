@@ -1,5 +1,15 @@
 const logoutButton = document.querySelector("#logout-button");
 const feedback = document.querySelector("#dashboard-feedback");
+const updatedAt = document.querySelector("#dashboard-updated-at");
+
+const metricElements = {
+    products: document.querySelector("#metric-products"),
+    orders: document.querySelector("#metric-orders"),
+    active_suppliers: document.querySelector("#metric-active-suppliers"),
+    available_stock: document.querySelector("#metric-available-stock"),
+};
+
+let summaryRequestInProgress = false;
 
 function getCookie(name) {
     const prefix = `${name}=`;
@@ -11,6 +21,73 @@ function getCookie(name) {
         ? decodeURIComponent(cookie.slice(prefix.length))
         : null;
 }
+
+async function refreshDashboardSummary() {
+    if (summaryRequestInProgress || document.hidden) {
+        return;
+    }
+
+    summaryRequestInProgress = true;
+
+    try {
+        const response = await fetch("/dashboard/summary", {
+            method: "GET",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: {
+                Accept: "application/json",
+            },
+        });
+
+        if (response.status === 401) {
+            window.location.assign("/");
+            return;
+        }
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.detail || "Não foi possível atualizar os indicadores."
+            );
+        }
+
+        for (const [key, element] of Object.entries(metricElements)) {
+            const value = Number(data[key]);
+
+            if (element && Number.isFinite(value)) {
+                element.textContent = new Intl.NumberFormat("pt-BR").format(
+                    value
+                );
+            }
+        }
+
+        if (updatedAt) {
+            const time = new Date().toLocaleTimeString("pt-BR", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+            });
+
+            updatedAt.textContent = `Atualizado às ${time}`;
+        }
+    } catch {
+        if (updatedAt) {
+            updatedAt.textContent = "Atualização indisponível";
+        }
+    } finally {
+        summaryRequestInProgress = false;
+    }
+}
+
+refreshDashboardSummary();
+window.setInterval(refreshDashboardSummary, 30_000);
+
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) {
+        refreshDashboardSummary();
+    }
+});
 
 logoutButton.addEventListener("click", async () => {
     logoutButton.disabled = true;
