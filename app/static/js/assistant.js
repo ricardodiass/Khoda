@@ -7,6 +7,7 @@ const newConversationButton = document.querySelector("#new-conversation-button")
 const conversationTitle = document.querySelector("#conversation-title");
 const feedback = document.querySelector("#assistant-feedback");
 const logoutButton = document.querySelector("#logout-button");
+const assistantStatus = document.querySelector("#assistant-status");
 
 let conversations = [];
 let activeConversationId = null;
@@ -163,11 +164,16 @@ function renderEmptyState(
     const paragraph = document.createElement("p");
     paragraph.textContent = description;
 
-    const note = document.createElement("span");
-    note.textContent =
-        "A geração de respostas por inteligência artificial ainda não está integrada.";
+    empty.append(image, heading, paragraph);
 
-    empty.append(image, heading, paragraph, note);
+    const aiEnabled = assistantStatus?.dataset.aiEnabled === "true";
+
+    if (!aiEnabled) {
+        const note = document.createElement("span");
+        note.textContent =
+            "A inteligência artificial está desativada no momento.";
+        empty.append(note);
+    }
     messagesContainer.append(empty);
 }
 
