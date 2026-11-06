@@ -1800,6 +1800,8 @@ input {
     flex-direction: column;
     gap: 17px;
     overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
     padding: 25px;
 }
 
@@ -2001,6 +2003,7 @@ input {
     }
 
     .assistant-chat {
+        height: min(780px, max(570px, 72vh));
         min-height: 570px;
     }
 
@@ -2704,4 +2707,154 @@ input {
         align-items: flex-start;
         flex-direction: column;
     }
+}
+
+/* KHODA - ASSISTANT MARKDOWN */
+
+.assistant-message.is-assistant {
+    max-width: 90%;
+}
+
+.assistant-message-content.is-markdown {
+    white-space: normal;
+    line-height: 1.8;
+}
+
+.assistant-message-content.is-markdown > * + * {
+    margin-top: 12px;
+}
+
+.assistant-message-content.is-markdown h1,
+.assistant-message-content.is-markdown h2,
+.assistant-message-content.is-markdown h3,
+.assistant-message-content.is-markdown h4,
+.assistant-message-content.is-markdown h5,
+.assistant-message-content.is-markdown h6 {
+    color: #e7d5ff;
+    font-weight: 750;
+    line-height: 1.4;
+}
+
+.assistant-message-content.is-markdown h1 {
+    font-size: 19px;
+}
+
+.assistant-message-content.is-markdown h2 {
+    font-size: 17px;
+}
+
+.assistant-message-content.is-markdown h3 {
+    font-size: 15px;
+}
+
+.assistant-message-content.is-markdown h4,
+.assistant-message-content.is-markdown h5,
+.assistant-message-content.is-markdown h6 {
+    font-size: 13px;
+}
+
+.assistant-message-content.is-markdown p {
+    margin: 0;
+}
+
+.assistant-message-content.is-markdown strong {
+    color: #f0e7ff;
+    font-weight: 750;
+}
+
+.assistant-message-content.is-markdown em {
+    color: #d4c2ef;
+}
+
+.assistant-message-content.is-markdown ul,
+.assistant-message-content.is-markdown ol {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-left: 23px;
+}
+
+.assistant-message-content.is-markdown li {
+    padding-left: 3px;
+}
+
+.assistant-message-content.is-markdown li::marker {
+    color: #b78aff;
+}
+
+.assistant-message-content.is-markdown blockquote {
+    margin-left: 0;
+    padding: 10px 14px;
+    border-left: 3px solid #914dff;
+    border-radius: 0 7px 7px 0;
+    background: #914dff12;
+    color: #c8bbd9;
+}
+
+.assistant-message-content.is-markdown pre {
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 14px;
+    border: 1px solid #914dff35;
+    border-radius: 8px;
+    background: #100e17;
+}
+
+.assistant-message-content.is-markdown pre code {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #d9c5ff;
+    white-space: pre;
+}
+
+.assistant-message-content.is-markdown :not(pre) > code {
+    padding: 2px 6px;
+    border: 1px solid #914dff35;
+    border-radius: 5px;
+    background: #914dff18;
+    color: #d9bfff;
+    font-size: 0.92em;
+}
+
+.assistant-message-content.is-markdown a {
+    color: #c5a0ff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.assistant-message-content.is-markdown a:hover {
+    color: #e0caff;
+}
+
+.assistant-message-content.is-markdown hr {
+    border: 0;
+    border-top: 1px solid #914dff35;
+}
+
+.assistant-message-content.is-markdown del {
+    color: #aaa3b8;
+}
+
+@media (max-width: 640px) {
+    .assistant-message.is-assistant,
+    .assistant-message {
+        max-width: 100%;
+    }
+
+    .assistant-message-content.is-markdown pre {
+        max-width: calc(100vw - 90px);
+    }
+}
+
+
+/* KHODA - LONG ASSISTANT MESSAGES */
+
+.assistant-message,
+.assistant-message-content {
+    min-width: 0;
+}
+
+.assistant-message-content.is-markdown pre {
+    overscroll-behavior-x: contain;
 }

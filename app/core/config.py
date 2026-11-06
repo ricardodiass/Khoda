@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     ollama_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     ollama_num_ctx: int = Field(default=4096, ge=1024, le=32768)
     ollama_keep_alive: str = "30m"
-    ollama_num_predict: int = Field(default=192, ge=64, le=2048)
+    ollama_num_predict: int = Field(default=1024, ge=64, le=2048)
 
     model_config = SettingsConfigDict(
         env_file=".env",

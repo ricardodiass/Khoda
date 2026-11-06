@@ -171,6 +171,201 @@ function renderEmptyState(
     messagesContainer.append(empty);
 }
 
+
+function appendInlineMarkdown(element, value) {
+    const pattern = /(`[^`\n]+`|\*\*[^*\n]+\*\*|__[^_\n]+__|\*[^*\n]+\*|_[^_\n]+_|~~[^~\n]+~~|\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\))/g;
+
+    let lastIndex = 0;
+    let match;
+
+    while ((match = pattern.exec(value)) !== null) {
+        if (match.index > lastIndex) {
+            element.append(
+                document.createTextNode(value.slice(lastIndex, match.index))
+            );
+        }
+
+        const token = match[0];
+        let node;
+
+        if (token.startsWith("`")) {
+            node = document.createElement("code");
+            node.textContent = token.slice(1, -1);
+        } else if (token.startsWith("**") || token.startsWith("__")) {
+            node = document.createElement("strong");
+            node.textContent = token.slice(2, -2);
+        } else if (token.startsWith("~~")) {
+            node = document.createElement("del");
+            node.textContent = token.slice(2, -2);
+        } else if (
+            token.startsWith("*") ||
+            token.startsWith("_")
+        ) {
+            node = document.createElement("em");
+            node.textContent = token.slice(1, -1);
+        } else {
+            node = document.createElement("a");
+            node.textContent = match[2];
+            node.href = match[3];
+            node.target = "_blank";
+            node.rel = "noopener noreferrer";
+        }
+
+        element.append(node);
+        lastIndex = pattern.lastIndex;
+    }
+
+    if (lastIndex < value.length) {
+        element.append(document.createTextNode(value.slice(lastIndex)));
+    }
+}
+
+function renderMarkdown(container, value) {
+    const lines = String(value || "").replace(/\r\n?/g, "\n").split("\n");
+
+    let paragraph = [];
+    let list = null;
+    let quote = [];
+    let codeLines = null;
+    let codeLanguage = "";
+
+    function flushParagraph() {
+        if (!paragraph.length) {
+            return;
+        }
+
+        const element = document.createElement("p");
+        appendInlineMarkdown(element, paragraph.join(" "));
+        container.append(element);
+        paragraph = [];
+    }
+
+    function flushList() {
+        list = null;
+    }
+
+    function flushQuote() {
+        if (!quote.length) {
+            return;
+        }
+
+        const element = document.createElement("blockquote");
+        const paragraphElement = document.createElement("p");
+
+        appendInlineMarkdown(paragraphElement, quote.join(" "));
+        element.append(paragraphElement);
+        container.append(element);
+        quote = [];
+    }
+
+    function flushTextBlocks() {
+        flushParagraph();
+        flushList();
+        flushQuote();
+    }
+
+    function appendCodeBlock() {
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+
+        if (/^[a-z0-9+-]+$/i.test(codeLanguage)) {
+            code.className = `language-${codeLanguage}`;
+        }
+
+        code.textContent = codeLines.join("\n");
+        pre.append(code);
+        container.append(pre);
+
+        codeLines = null;
+        codeLanguage = "";
+    }
+
+    for (const line of lines) {
+        if (codeLines !== null) {
+            if (/^ {0,3}```\s*$/.test(line)) {
+                appendCodeBlock();
+            } else {
+                codeLines.push(line);
+            }
+            continue;
+        }
+
+        const codeStart = line.match(/^ {0,3}```([a-z0-9+-]*)\s*$/i);
+
+        if (codeStart) {
+            flushTextBlocks();
+            codeLines = [];
+            codeLanguage = codeStart[1];
+            continue;
+        }
+
+        if (!line.trim()) {
+            flushTextBlocks();
+            continue;
+        }
+
+        const heading = line.match(/^ {0,3}(#{1,6})\s+(.+)$/);
+
+        if (heading) {
+            flushTextBlocks();
+
+            const element = document.createElement(
+                `h${heading[1].length}`
+            );
+
+            appendInlineMarkdown(element, heading[2]);
+            container.append(element);
+            continue;
+        }
+
+        if (/^ {0,3}(---+|___+|\*\*\*+)\s*$/.test(line)) {
+            flushTextBlocks();
+            container.append(document.createElement("hr"));
+            continue;
+        }
+
+        const quoteMatch = line.match(/^\s*>\s?(.*)$/);
+
+        if (quoteMatch) {
+            flushParagraph();
+            flushList();
+            quote.push(quoteMatch[1]);
+            continue;
+        }
+
+        flushQuote();
+
+        const unordered = line.match(/^\s*[-*+]\s+(.+)$/);
+        const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+
+        if (unordered || ordered) {
+            flushParagraph();
+
+            const type = ordered ? "ol" : "ul";
+
+            if (!list || list.tagName.toLowerCase() !== type) {
+                flushList();
+                list = document.createElement(type);
+                container.append(list);
+            }
+
+            const item = document.createElement("li");
+            appendInlineMarkdown(item, (ordered || unordered)[1]);
+            list.append(item);
+            continue;
+        }
+
+        flushList();
+        paragraph.push(line);
+    }
+
+    if (codeLines !== null) {
+        appendCodeBlock();
+    }
+
+    flushTextBlocks();
+}
+
 function renderMessages(messages) {
     messagesContainer.replaceChildren();
 
@@ -189,7 +384,14 @@ function renderMessages(messages) {
 
         const content = document.createElement("div");
         content.className = "assistant-message-content";
-        content.textContent = message.content;
+
+        if (message.role === "assistant") {
+            item.classList.add("is-assistant");
+            content.classList.add("is-markdown");
+            renderMarkdown(content, message.content);
+        } else {
+            content.textContent = message.content;
+        }
 
         const meta = document.createElement("span");
         meta.className = "assistant-message-meta";

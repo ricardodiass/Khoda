@@ -54,7 +54,7 @@ class OllamaProvider:
         timeout: float = 120.0,
         num_ctx: int = 4096,
         keep_alive: str = "30m",
-        num_predict: int = 192,
+        num_predict: int = 1024,
     ) -> None:
         parsed_url = httpx.URL(base_url.strip())
 
@@ -115,29 +115,73 @@ class OllamaProvider:
             },
         }
 
+        reply_parts: list[str] = []
+        done_reason = None
+
         try:
-            response = httpx.post(
-                f"{self.base_url}/api/chat",
-                json=payload,
-                timeout=self.timeout,
-            )
-            response.raise_for_status()
-            data = response.json()
+            for attempt in range(3):
+                response = httpx.post(
+                    f"{self.base_url}/api/chat",
+                    json=payload,
+                    timeout=self.timeout,
+                )
+                response.raise_for_status()
+                data = response.json()
+
+                response_message = (
+                    data.get("message") if isinstance(data, dict) else None
+                )
+                reply = (
+                    response_message.get("content")
+                    if isinstance(response_message, dict)
+                    else None
+                )
+
+                if not isinstance(reply, str) or not reply.strip():
+                    raise AssistantProviderError(
+                        "O servidor Ollama não retornou uma resposta válida."
+                    )
+
+                reply = reply.strip()
+
+                if reply not in reply_parts:
+                    reply_parts.append(reply)
+
+                done_reason = (
+                    data.get("done_reason") if isinstance(data, dict) else None
+                )
+
+                if done_reason != "length" or attempt == 2:
+                    break
+
+                payload["messages"].extend(
+                    [
+                        {"role": "assistant", "content": reply},
+                        {
+                            "role": "user",
+                            "content": (
+                                "Continue exatamente do ponto em que parou. "
+                                "Não repita o conteúdo anterior. "
+                                "Conclua a resposta mantendo sua formatação."
+                            ),
+                        },
+                    ]
+                )
+
         except (httpx.HTTPError, ValueError) as exc:
             raise AssistantProviderError(
                 "Não foi possível obter uma resposta do servidor Ollama."
             ) from exc
 
-        response_message = data.get("message") if isinstance(data, dict) else None
-        reply = (
-            response_message.get("content")
-            if isinstance(response_message, dict)
-            else None
-        )
+        reply = "\n".join(reply_parts).strip()
 
-        if not isinstance(reply, str) or not reply.strip():
-            raise AssistantProviderError(
-                "O servidor Ollama não retornou uma resposta válida."
+        if done_reason == "length":
+            if reply.count("```") % 2:
+                reply += "\n```"
+
+            reply += (
+                "\n\n> **Aviso:** esta resposta atingiu o limite de geração "
+                "mesmo após as tentativas de continuação e pode estar incompleta."
             )
 
-        return reply.strip()
+        return reply

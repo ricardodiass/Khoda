@@ -67,7 +67,7 @@ def test_ollama_provider_sends_history_and_returns_reply(
     assert captured["payload"]["keep_alive"] == "30m"
     assert captured["payload"]["options"] == {
         "num_ctx": 4096,
-        "num_predict": 192,
+        "num_predict": 1024,
     }
     assert captured["payload"]["messages"][0]["role"] == "system"
     assert "Assistente Khoda" in captured["payload"]["messages"][0]["content"]
@@ -186,7 +186,7 @@ def test_provider_dependency_creates_ollama_provider(
     monkeypatch.setattr(settings, "ollama_timeout_seconds", 180.0)
     monkeypatch.setattr(settings, "ollama_num_ctx", 4096)
     monkeypatch.setattr(settings, "ollama_keep_alive", "30m")
-    monkeypatch.setattr(settings, "ollama_num_predict", 192)
+    monkeypatch.setattr(settings, "ollama_num_predict", 1024)
 
     try:
         provider = get_assistant_provider()
@@ -196,6 +196,77 @@ def test_provider_dependency_creates_ollama_provider(
         assert provider.model == "qwen3.5:4b"
         assert provider.timeout == 180.0
         assert provider.keep_alive == "30m"
-        assert provider.num_predict == 192
+        assert provider.num_predict == 1024
     finally:
         get_assistant_provider.cache_clear()
+
+
+def test_ollama_provider_warns_when_generation_reaches_token_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def limited_post(url: str, *, json: dict, timeout: float) -> FakeResponse:
+        return FakeResponse(
+            {
+                "message": {
+                    "role": "assistant",
+                    "content": "Resposta parcialmente gerada.",
+                },
+                "done": True,
+                "done_reason": "length",
+            }
+        )
+
+    monkeypatch.setattr(httpx, "post", limited_post)
+
+    provider = create_provider()
+    reply = provider.generate_reply(
+        [{"role": "user", "content": "Explique o planejamento da loja."}]
+    )
+
+    assert reply.startswith("Resposta parcialmente gerada.")
+    assert "atingiu o limite de geração" in reply
+    assert "mesmo após as tentativas de continuação" in reply
+    assert reply.count("Resposta parcialmente gerada.") == 1
+
+
+def test_ollama_provider_continues_when_generation_reaches_token_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    responses = iter(
+        [
+            {
+                "message": {"role": "assistant", "content": "Primeira parte."},
+                "done_reason": "length",
+            },
+            {
+                "message": {"role": "assistant", "content": "Segunda parte."},
+                "done_reason": "stop",
+            },
+        ]
+    )
+    captured_messages = []
+
+    def fake_post(url: str, *, json: dict, timeout: float) -> FakeResponse:
+        captured_messages.append(list(json["messages"]))
+        return FakeResponse(next(responses))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+
+    provider = create_provider()
+    reply = provider.generate_reply(
+        [{"role": "user", "content": "Explique o planejamento da loja."}]
+    )
+
+    assert reply == "Primeira parte.\nSegunda parte."
+    assert len(captured_messages) == 2
+    assert captured_messages[1][-2:] == [
+        {"role": "assistant", "content": "Primeira parte."},
+        {
+            "role": "user",
+            "content": (
+                "Continue exatamente do ponto em que parou. "
+                "Não repita o conteúdo anterior. "
+                "Conclua a resposta mantendo sua formatação."
+            ),
+        },
+    ]
