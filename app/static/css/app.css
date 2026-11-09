@@ -2858,3 +2858,108 @@ input {
 .assistant-message-content.is-markdown pre {
     overscroll-behavior-x: contain;
 }
+
+/* KHODA MANAGEMENT QUICK ACCESS */
+
+.management-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.management-card {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 104px;
+    gap: 14px;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: #15121f;
+    color: inherit;
+    text-decoration: none;
+    transition:
+        transform 180ms ease,
+        border-color 180ms ease,
+        background 180ms ease;
+}
+
+.management-card:hover {
+    transform: translateY(-2px);
+    border-color: #914dff88;
+    background: #1b1728;
+}
+
+.management-card:focus-visible {
+    outline: 2px solid var(--purple-light);
+    outline-offset: 3px;
+}
+
+.management-card-icon {
+    display: grid;
+    width: 43px;
+    height: 43px;
+    flex-shrink: 0;
+    place-items: center;
+    border: 1px solid #914dff44;
+    border-radius: 11px;
+    background: #914dff1c;
+    color: var(--purple-light);
+}
+
+.management-card-icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.management-card-content {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.management-card-content strong {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.management-card-content > span {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.management-card-arrow {
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: 19px;
+    transition:
+        color 180ms ease,
+        transform 180ms ease;
+}
+
+.management-card:hover .management-card-arrow {
+    transform: translateX(3px);
+    color: var(--purple-light);
+}
+
+@media (max-width: 1150px) {
+    .management-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .management-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .management-card {
+        min-height: 88px;
+        padding: 15px;
+    }
+}
