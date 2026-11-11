@@ -14,6 +14,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.modules.assistant.routes import router as assistant_router
 from app.modules.authentication.routes import router as auth_router
+from app.modules.brands.routes import router as brands_router
 from app.modules.categories.routes import router as categories_router
 from app.modules.customers.routes import router as customers_router
 from app.modules.inventory.routes import router as inventory_router
@@ -41,6 +42,7 @@ app.mount(
 app.include_router(web_router)
 app.include_router(auth_router)
 app.include_router(assistant_router)
+app.include_router(brands_router)
 app.include_router(categories_router)
 app.include_router(customers_router)
 app.include_router(inventory_router)

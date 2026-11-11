@@ -7,6 +7,8 @@ const productCount = document.querySelector("#product-count");
 const variantList = document.querySelector("#variant-list");
 const variantEditor = document.querySelector("#variant-editor");
 const productFeedback = document.querySelector("#product-feedback");
+const brandSelect = document.querySelector("#product-brand-id");
+const legacyBrandNote = document.querySelector("#legacy-brand-note");
 const dashboardFeedback = document.querySelector("#dashboard-feedback");
 const saveButton = document.querySelector("#save-product-button");
 const logoutButton = document.querySelector("#logout-button");
@@ -19,9 +21,28 @@ const cancelConfirmationButton = document.querySelector(
 );
 
 let products = [];
+let brands = [];
+let brandsLoaded = false;
+let brandsLoadError = null;
 let editingProductId = null;
 let pendingProduct = null;
 let confirmationReturnFocus = null;
+
+saveButton.disabled = true;
+
+function showBrandLoadError() {
+    const message = `Não foi possível carregar as marcas. O formulário não pode ser salvo. ${brandsLoadError}`;
+    showFeedback(dashboardFeedback, message);
+
+    if (!productPanel.hidden) {
+        showFeedback(productFeedback, message);
+    }
+}
+
+function showBrandLoadingMessage() {
+    const message = "As marcas ainda estão sendo carregadas. Aguarde para salvar.";
+    showFeedback(productFeedback, message);
+}
 
 function getCookie(name) {
     const prefix = `${name}=`;
@@ -283,7 +304,7 @@ function renderProducts() {
 
         row.append(
             nameCell,
-            createCell(product.brand),
+            createCell(product.brand_entity?.name || product.brand || "—"),
             createCell(String(product.variants.length)),
             createCell(
                 Number(product.base_price).toLocaleString("pt-BR", {
@@ -327,11 +348,91 @@ async function loadProducts() {
     }
 }
 
+async function loadBrands() {
+    const loadedBrands = [];
+    let offset = 0;
+    brandsLoaded = false;
+    brandsLoadError = null;
+    saveButton.disabled = true;
+    renderBrandOptions();
+
+    try {
+        while (true) {
+            const page = await apiRequest(
+                `/brands?is_active=true&offset=${offset}&limit=100`
+            );
+            loadedBrands.push(...page);
+
+            if (page.length < 100) {
+                break;
+            }
+
+            offset += page.length;
+        }
+
+        brands = loadedBrands;
+        brandsLoaded = true;
+        saveButton.disabled = false;
+        renderBrandOptions();
+
+        if (!productPanel.hidden && editingProductId !== null) {
+            const currentProduct = products.find(
+                (product) => product.id === editingProductId
+            );
+            renderBrandOptions(currentProduct?.brand_entity || null);
+        }
+    } catch (error) {
+        brandsLoadError = error.message;
+        renderBrandOptions();
+        showBrandLoadError();
+    }
+}
+
+function renderBrandOptions(selectedBrand = null) {
+    brandSelect.replaceChildren();
+
+    if (!brandsLoaded) {
+        const label = brandsLoadError
+            ? "Marcas indisponíveis"
+            : "Carregando marcas...";
+        brandSelect.add(new Option(label, ""));
+        brandSelect.disabled = true;
+        return;
+    }
+
+    brandSelect.disabled = false;
+    brandSelect.add(new Option("Sem marca associada", ""));
+
+    brands.forEach((brand) => {
+        brandSelect.add(new Option(brand.name, String(brand.id)));
+    });
+
+    if (
+        selectedBrand &&
+        !brands.some((brand) => brand.id === selectedBrand.id)
+    ) {
+        const stateLabel = brandsLoaded
+            ? "inativa — associação existente"
+            : "associação atual — lista indisponível";
+        const inactiveOption = new Option(
+            `${selectedBrand.name} (${stateLabel})`,
+            String(selectedBrand.id),
+        );
+        inactiveOption.disabled = true;
+        brandSelect.add(inactiveOption);
+    }
+
+    brandSelect.value = selectedBrand ? String(selectedBrand.id) : "";
+}
+
 function openNewProductForm() {
     editingProductId = null;
     productForm.reset();
     variantList.replaceChildren();
     document.querySelector("#existing-variants").replaceChildren();
+    renderBrandOptions();
+    legacyBrandNote.hidden = true;
+    legacyBrandNote.textContent = "";
 
     productPanel.hidden = false;
     variantEditor.hidden = false;
@@ -342,6 +443,9 @@ function openNewProductForm() {
     saveButton.textContent = "Salvar produto";
 
     clearFeedback(productFeedback);
+    if (brandsLoadError) {
+        showBrandLoadError();
+    }
     addVariantRow();
 
     document.querySelector("#product-name").focus();
@@ -389,7 +493,20 @@ function openEditProductForm(product) {
     productForm.reset();
 
     document.querySelector("#product-name").value = product.name;
-    document.querySelector("#product-brand").value = product.brand || "";
+    renderBrandOptions(product.brand_entity || null);
+
+    if (product.brand) {
+        legacyBrandNote.textContent = product.brand_id
+            ? `Texto legado preservado: ${product.brand}. ` +
+              `Associação atual: ${product.brand_entity?.name || "marca"}. ` +
+              "O texto antigo não será alterado."
+            : `Texto legado preservado: ${product.brand}. ` +
+              "Valide o registro e selecione uma marca para associá-lo.";
+        legacyBrandNote.hidden = false;
+    } else {
+        legacyBrandNote.textContent = "";
+        legacyBrandNote.hidden = true;
+    }
     document.querySelector("#product-description").value =
         product.description || "";
     document.querySelector("#product-base-price").value = product.base_price;
@@ -405,6 +522,9 @@ function openEditProductForm(product) {
 
     productPanel.hidden = false;
     clearFeedback(productFeedback);
+    if (brandsLoadError) {
+        showBrandLoadError();
+    }
 
     document.querySelector("#product-name").focus();
 }
@@ -414,6 +534,8 @@ function closeProductForm() {
     productForm.reset();
     variantList.replaceChildren();
     document.querySelector("#existing-variants").replaceChildren();
+    legacyBrandNote.hidden = true;
+    legacyBrandNote.textContent = "";
     clearFeedback(productFeedback);
     editingProductId = null;
 }
@@ -421,6 +543,15 @@ function closeProductForm() {
 async function saveProduct(event) {
     event.preventDefault();
     clearFeedback(productFeedback);
+
+    if (!brandsLoaded) {
+        if (brandsLoadError) {
+            showBrandLoadError();
+        } else {
+            showBrandLoadingMessage();
+        }
+        return;
+    }
 
     const isEditing = editingProductId !== null;
     const variantsToAdd = collectVariants();
@@ -453,11 +584,21 @@ async function saveProduct(event) {
 
     const payload = {
         name: document.querySelector("#product-name").value.trim(),
-        brand: document.querySelector("#product-brand").value.trim() || null,
         description:
             document.querySelector("#product-description").value.trim() || null,
         base_price: document.querySelector("#product-base-price").value,
     };
+
+    const selectedBrandId = brandSelect.value
+        ? Number(brandSelect.value)
+        : null;
+
+    if (
+        brandsLoaded &&
+        (!isEditing || selectedBrandId !== currentProduct?.brand_id)
+    ) {
+        payload.brand_id = selectedBrandId;
+    }
 
     if (!isEditing) {
         payload.variants = variantsToAdd;
@@ -508,7 +649,7 @@ async function saveProduct(event) {
         );
         await loadProducts();
     } finally {
-        saveButton.disabled = false;
+        saveButton.disabled = !brandsLoaded;
         saveButton.textContent = isEditing
             ? "Salvar alterações"
             : "Salvar produto";
@@ -660,3 +801,4 @@ logoutButton.addEventListener("click", async () => {
 });
 
 loadProducts();
+loadBrands();

@@ -78,9 +78,10 @@ Campos principais:
 
 - id: chave primária.
 - category_id: referência à categoria.
+- brand_id: referência opcional à marca normalizada.
 - name: nome do produto.
 - description: descrição.
-- brand: marca.
+- brand: texto de marca legado, mantido durante a migração dos registros existentes.
 - base_price: preço de referência.
 - is_active: situação do produto.
 - created_at: data de criação.
@@ -89,7 +90,24 @@ Campos principais:
 O preço de referência poderá ser sobrescrito pelo preço
 específico de uma variação quando necessário.
 
-### 4.3 ProductVariants
+### 4.3 Brands
+
+Armazena as marcas do catálogo administrativo com identidade persistente.
+
+Campos principais:
+
+- id: chave primária permanente.
+- name: nome da marca.
+- slug: identificador textual único, atualizado quando o nome muda.
+- is_active: situação da marca.
+- created_at: data de criação.
+- updated_at: data de atualização.
+
+Desativar uma marca não remove seus vínculos com produtos. Os valores
+textuais legados em `Products.brand` não são convertidos automaticamente;
+um administrador poderá associar cada produto a uma marca após validação.
+
+### 4.4 ProductVariants
 
 Armazena as variações de cada produto.
 
@@ -112,7 +130,7 @@ Cada variação deverá possuir identificação própria.
 
 O SKU deverá ser único no sistema.
 
-### 4.4 ProductImages
+### 4.5 ProductImages
 
 Armazena as imagens dos produtos.
 

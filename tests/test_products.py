@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
+from app.modules.brands.models import Brand
 from app.modules.inventory.models import Inventory
-from app.modules.products.models import ProductVariant
+from app.modules.products.models import Product, ProductVariant
 
 TEST_PASSWORD = "Test-password-2026!"
 
@@ -353,6 +354,85 @@ def test_update_product(
     assert response.status_code == 200
     assert response.json()["name"] == "Camiseta Khoda Premium"
     assert response.json()["base_price"] == "129.90"
+
+
+def test_product_brand_relationship_preserves_legacy_text(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+    legacy_payload = product_payload()
+    created = client.post(
+        "/products",
+        json=legacy_payload,
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201
+    product_id = created.json()["id"]
+
+    brand = Brand(name="Khoda Oficial", slug="khoda-oficial")
+    db_session.add(brand)
+    db_session.commit()
+
+    associated = client.patch(
+        f"/products/{product_id}",
+        json={"brand_id": brand.id},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert associated.status_code == 200
+    assert associated.json()["brand_id"] == brand.id
+    assert associated.json()["brand"] == "Khoda"
+    assert associated.json()["brand_entity"]["name"] == "Khoda Oficial"
+
+    stored_product = db_session.get(Product, product_id)
+    assert stored_product is not None
+    assert stored_product.brand == "Khoda"
+    assert stored_product.brand_id == brand.id
+
+
+def test_product_cannot_be_assigned_inactive_brand(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+    brand = Brand(name="Marca Inativa", slug="marca-inativa", is_active=False)
+    db_session.add(brand)
+    db_session.commit()
+
+    response = client.post(
+        "/products",
+        json={
+            "name": "Produto sem associação válida",
+            "brand_id": brand.id,
+            "base_price": "49.90",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 404
+
+
+def test_legacy_brand_text_remains_when_product_fields_are_updated(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+    created = client.post(
+        "/products",
+        json=product_payload(),
+        headers={"X-CSRF-Token": csrf},
+    )
+    product_id = created.json()["id"]
+
+    response = client.patch(
+        f"/products/{product_id}",
+        json={"name": "Nome atualizado"},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["brand"] == "Khoda"
 
 
 def test_add_supplier_direct_variant_without_inventory(

@@ -7,7 +7,7 @@
     <title>Produtos | Khoda</title>
     <link rel="icon" href="/static/img/khoda-bear.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/static/css/app.css">
-    <script src="/static/js/products.js?v=20261105-3" defer></script>
+    <script src="/static/js/products.js?v=20261111-1" defer></script>
 </head>
 
 <body class="dashboard-page">
@@ -128,8 +128,11 @@
                     </label>
 
                     <label>Marca
-                        <input id="product-brand" maxlength="120">
+                        <select id="product-brand-id">
+                            <option value="">Sem marca associada</option>
+                        </select>
                     </label>
+                    <small id="legacy-brand-note" class="form-help" hidden></small>
 
                     <label>Preço base (R$) *
                         <input id="product-base-price" type="number"

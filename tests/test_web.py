@@ -1,4 +1,5 @@
 from decimal import Decimal
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -322,7 +323,25 @@ def test_products_page_loads_for_authenticated_user(
     assert 'id="product-search"' in response.text
     assert 'id="product-list"' in response.text
     assert 'id="product-form"' in response.text
+    assert 'id="product-brand-id"' in response.text
+    assert 'id="legacy-brand-note"' in response.text
+    assert 'id="product-brand"' not in response.text
     assert "/static/js/products.js" in response.text
+
+
+def test_product_brand_loading_blocks_form_save() -> None:
+    script_path = (
+        Path(__file__).parents[1] / "app" / "static" / "js" / "products.js"
+    )
+    script = script_path.read_text()
+
+    assert '"Carregando marcas..."' in script
+    assert '"Marcas indisponíveis"' in script
+    assert "if (!brandsLoaded) {" in script
+    assert "As marcas ainda estão sendo carregadas. Aguarde para salvar." in script
+    assert "showBrandLoadingMessage();" in script
+    assert "showBrandLoadError();" in script
+    assert "saveButton.disabled = !brandsLoaded;" in script
 
 
 def test_products_page_rejects_non_admin_user(

@@ -18,6 +18,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.modules.brands.models import Brand
 from app.modules.categories.models import Category
 
 if TYPE_CHECKING:
@@ -42,6 +43,16 @@ class Product(Base):
 
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    brand_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "brands.id",
+            ondelete="RESTRICT",
+            name="fk_products_brand_id_brands",
+        ),
         nullable=True,
         index=True,
     )
@@ -88,6 +99,11 @@ class Product(Base):
 
     category: Mapped[Category | None] = relationship(
         "Category",
+        back_populates="products",
+    )
+
+    brand_entity: Mapped[Brand | None] = relationship(
+        "Brand",
         back_populates="products",
     )
 

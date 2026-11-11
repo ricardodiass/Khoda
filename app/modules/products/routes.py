@@ -11,6 +11,7 @@ from app.modules.authentication.dependencies import (
     require_csrf,
 )
 from app.modules.authentication.models import User
+from app.modules.brands.models import Brand
 from app.modules.categories.models import Category
 from app.modules.inventory.models import Inventory
 from app.modules.products.models import Product, ProductVariant
@@ -49,7 +50,10 @@ AdminUser = Annotated[User, Depends(require_superuser)]
 def get_product_or_404(db: Session, product_id: int) -> Product:
     product = db.scalar(
         select(Product)
-        .options(selectinload(Product.variants))
+        .options(
+            selectinload(Product.variants),
+            selectinload(Product.brand_entity),
+        )
         .where(Product.id == product_id)
     )
 
@@ -75,6 +79,19 @@ def ensure_active_category(db: Session, category_id: int | None) -> None:
         )
 
 
+def ensure_active_brand(db: Session, brand_id: int | None) -> None:
+    if brand_id is None:
+        return
+
+    brand = db.get(Brand, brand_id)
+
+    if brand is None or not brand.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Marca não encontrada ou inativa.",
+        )
+
+
 def commit_or_conflict(db: Session) -> None:
     try:
         db.commit()
@@ -95,17 +112,24 @@ def list_products(
     admin: AdminUser,
     is_active: bool | None = Query(default=None),
     category_id: int | None = Query(default=None, gt=0),
+    brand_id: int | None = Query(default=None, gt=0),
     search: str | None = Query(default=None, min_length=1, max_length=180),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=50, ge=1, le=100),
 ) -> list[Product]:
-    statement = select(Product).options(selectinload(Product.variants))
+    statement = select(Product).options(
+        selectinload(Product.variants),
+        selectinload(Product.brand_entity),
+    )
 
     if is_active is not None:
         statement = statement.where(Product.is_active == is_active)
 
     if category_id is not None:
         statement = statement.where(Product.category_id == category_id)
+
+    if brand_id is not None:
+        statement = statement.where(Product.brand_id == brand_id)
 
     if search:
         statement = statement.where(Product.name.ilike(f"%{search.strip()}%"))
@@ -136,6 +160,7 @@ def create_product(
     csrf: CsrfValidated,
 ) -> Product:
     ensure_active_category(db, payload.category_id)
+    ensure_active_brand(db, payload.brand_id)
 
     product_data = payload.model_dump(exclude={"variants"})
 
@@ -191,6 +216,13 @@ def update_product(
 
     if "category_id" in updates:
         ensure_active_category(db, updates["category_id"])
+
+    if (
+        "brand_id" in updates
+        and updates["brand_id"] is not None
+        and updates["brand_id"] != product.brand_id
+    ):
+        ensure_active_brand(db, updates["brand_id"])
 
     for field, value in updates.items():
         setattr(product, field, value)

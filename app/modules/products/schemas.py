@@ -10,6 +10,8 @@ from pydantic import (
     model_validator,
 )
 
+from app.modules.brands.schemas import BrandReference
+
 FulfillmentMode = Literal["OWN_STOCK", "SUPPLIER_DIRECT"]
 
 
@@ -50,7 +52,9 @@ class ProductCreate(BaseModel):
 
     name: str = Field(min_length=1, max_length=180)
     category_id: int | None = None
+    brand_id: int | None = Field(default=None, gt=0)
     description: str | None = None
+    # Legacy free-text value; retained for existing records and API clients.
     brand: str | None = Field(default=None, max_length=120)
     base_price: Decimal = Field(ge=0)
     is_active: bool = True
@@ -81,7 +85,9 @@ class ProductUpdate(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=180)
     category_id: int | None = None
+    brand_id: int | None = Field(default=None, gt=0)
     description: str | None = None
+    # Legacy free-text value; retained for existing records and API clients.
     brand: str | None = Field(default=None, max_length=120)
     base_price: Decimal | None = Field(default=None, ge=0)
     is_active: bool | None = None
@@ -200,9 +206,12 @@ class ProductResponse(BaseModel):
 
     id: int
     category_id: int | None
+    brand_id: int | None
     name: str
     description: str | None
+    # Legacy free-text value; does not replace the normalized relationship.
     brand: str | None
+    brand_entity: BrandReference | None
     base_price: Decimal
     is_active: bool
     created_at: datetime
