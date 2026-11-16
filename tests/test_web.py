@@ -330,9 +330,7 @@ def test_products_page_loads_for_authenticated_user(
 
 
 def test_product_brand_loading_blocks_form_save() -> None:
-    script_path = (
-        Path(__file__).parents[1] / "app" / "static" / "js" / "products.js"
-    )
+    script_path = Path(__file__).parents[1] / "app" / "static" / "js" / "products.js"
     script = script_path.read_text()
 
     assert '"Carregando marcas..."' in script

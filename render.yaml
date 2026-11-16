@@ -27,3 +27,54 @@ services:
 
       - key: DATABASE_URL
         sync: false
+
+      - key: M2M_PEPPER_KEYS
+        sync: false
+
+      - key: M2M_CURRENT_PEPPER_VERSION
+        sync: false
+
+  - type: cron
+    name: khoda-admin-expiration
+    runtime: python
+    plan: 0.5c-512mb
+    region: virginia
+    branch: main
+
+    schedule: "0 * * * *"
+
+    buildCommand: pip install -e .
+    startCommand: python -m app.modules.orders.expiration_cli
+
+    autoDeployTrigger: commit
+
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.3
+
+      - key: ENVIRONMENT
+        value: production
+
+      - key: DEBUG
+        value: "false"
+
+      - key: AI_PROVIDER
+        value: disabled
+
+      - key: DATABASE_URL
+        fromService:
+          name: khoda-admin
+          type: web
+          envVarKey: DATABASE_URL
+
+      - key: M2M_PEPPER_KEYS
+        fromService:
+          name: khoda-admin
+          type: web
+          envVarKey: M2M_PEPPER_KEYS
+
+      - key: M2M_CURRENT_PEPPER_VERSION
+        fromService:
+          name: khoda-admin
+          type: web
+          envVarKey: M2M_CURRENT_PEPPER_VERSION

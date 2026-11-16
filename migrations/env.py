@@ -9,6 +9,7 @@ import app.modules.authentication.models  # noqa: F401
 import app.modules.brands.models  # noqa: F401
 import app.modules.categories.models  # noqa: F401
 import app.modules.customers.models  # noqa: F401
+import app.modules.integration_auth.models  # noqa: F401
 import app.modules.inventory.models  # noqa: F401
 import app.modules.orders.models  # noqa: F401
 import app.modules.products.models  # noqa: F401

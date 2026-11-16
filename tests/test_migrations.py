@@ -5,6 +5,12 @@ from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import create_engine, inspect, text
 
+from app.modules.integration_auth.models import (
+    IntegrationClient,
+    IntegrationCredential,
+    IntegrationCredentialScope,
+)
+
 
 def test_brand_migration_preserves_legacy_product_brand_text() -> None:
     migration_path = (
@@ -87,9 +93,7 @@ def test_brand_migration_downgrade_restores_brand_names_and_removes_schema() -> 
                     "VALUES (1, 'Marca normalizada', 'marca-normalizada')"
                 )
             )
-            connection.execute(
-                text("UPDATE products SET brand_id = 1 WHERE id = 1")
-            )
+            connection.execute(text("UPDATE products SET brand_id = 1 WHERE id = 1"))
 
             migration.downgrade()
 
@@ -106,5 +110,87 @@ def test_brand_migration_downgrade_restores_brand_names_and_removes_schema() -> 
             assert "brand_id" not in {
                 column["name"] for column in inspector.get_columns("products")
             }
+    finally:
+        engine.dispose()
+
+
+def test_integration_auth_migration_preserves_existing_data() -> None:
+    migration_path = (
+        Path(__file__).parents[1]
+        / "migrations"
+        / "versions"
+        / "f8c2e7a14d09_add_integration_auth_models.py"
+    )
+    migration_spec = spec_from_file_location(
+        "integration_auth_migration", migration_path
+    )
+    assert migration_spec is not None and migration_spec.loader is not None
+    migration = module_from_spec(migration_spec)
+    migration_spec.loader.exec_module(migration)
+    engine = create_engine("sqlite://")
+
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("CREATE TABLE existing_data (id INTEGER PRIMARY KEY, value TEXT)")
+            )
+            connection.execute(
+                text("INSERT INTO existing_data VALUES (1, 'preserved')")
+            )
+            migration.op = Operations(MigrationContext.configure(connection))
+            migration.upgrade()
+            inspector = inspect(connection)
+            assert all(
+                inspector.has_table(table)
+                for table in (
+                    "integration_clients",
+                    "integration_credentials",
+                    "integration_credential_scopes",
+                )
+            )
+            for model in (
+                IntegrationClient,
+                IntegrationCredential,
+                IntegrationCredentialScope,
+            ):
+                model_checks = {
+                    constraint.name: " ".join(str(constraint.sqltext).split())
+                    for constraint in model.__table__.constraints
+                    if getattr(constraint, "sqltext", None) is not None
+                }
+                migrated_checks = {
+                    constraint["name"]: " ".join(constraint["sqltext"].split())
+                    for constraint in inspect(connection).get_check_constraints(
+                        model.__tablename__
+                    )
+                }
+                assert migrated_checks == model_checks
+            assert (
+                connection.execute(
+                    text("SELECT value FROM existing_data WHERE id = 1")
+                ).scalar_one()
+                == "preserved"
+            )
+            assert (
+                connection.execute(
+                    text("SELECT COUNT(*) FROM integration_clients")
+                ).scalar_one()
+                == 0
+            )
+            migration.downgrade()
+            assert not any(
+                inspect(connection).has_table(table)
+                for table in (
+                    "integration_clients",
+                    "integration_credentials",
+                    "integration_credential_scopes",
+                )
+            )
+            assert (
+                connection.execute(
+                    text("SELECT value FROM existing_data WHERE id = 1")
+                ).scalar_one()
+                == "preserved"
+            )
     finally:
         engine.dispose()

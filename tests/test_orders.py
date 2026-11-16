@@ -1,9 +1,10 @@
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
@@ -13,7 +14,12 @@ from app.modules.inventory.models import (
     InventoryMovement,
     InventoryReservation,
 )
-from app.modules.orders.models import Order
+from app.modules.orders.expiration import (
+    OrderReservationExpirationError,
+    expire_pending_order_reservations,
+)
+from app.modules.orders.expiration_cli import run_expiration_batches
+from app.modules.orders.models import Order, OrderStatusHistory
 from app.modules.products.models import Product, ProductVariant
 from app.modules.suppliers.models import Supplier, SupplierVariant
 
@@ -1094,3 +1100,370 @@ def test_create_order_rejects_variant_without_inventory_record(
     assert response.status_code == 409
     assert "Registro de estoque não encontrado" in response.json()["detail"]
     assert db_session.scalar(select(Order)) is None
+
+
+def test_expire_pending_unpaid_order_releases_reservation(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    variant = create_stock_variant(db_session, quantity=5)
+    created = create_order(client, csrf_token, variant.id, quantity=2)
+    assert created.status_code == 201
+
+    order_id = created.json()["id"]
+    now = datetime.now(UTC)
+
+    reservation = db_session.scalar(
+        select(InventoryReservation).where(InventoryReservation.order_id == order_id)
+    )
+    reservation.expires_at = now - timedelta(minutes=1)
+    db_session.flush()
+
+    result = expire_pending_order_reservations(db_session, now=now)
+
+    order = db_session.get(Order, order_id)
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant.id)
+    )
+    history = db_session.scalar(
+        select(OrderStatusHistory).where(
+            OrderStatusHistory.order_id == order_id,
+            OrderStatusHistory.new_status == "CANCELLED",
+        )
+    )
+
+    assert result.orders_cancelled == 1
+    assert result.reservations_expired == 1
+    assert order.status == "CANCELLED"
+    assert order.payment_status == "PENDING"
+    assert reservation.status == "EXPIRED"
+    assert inventory.quantity_on_hand == 5
+    assert inventory.quantity_reserved == 0
+    assert history is not None
+    assert history.previous_status == "PENDING"
+    assert history.changed_by_user_id is None
+    assert history.reason
+
+
+def test_expiration_ignores_reservation_not_yet_expired(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    variant = create_stock_variant(db_session, quantity=5)
+    created = create_order(client, csrf_token, variant.id, quantity=2)
+    order_id = created.json()["id"]
+    now = datetime.now(UTC)
+
+    reservation = db_session.scalar(
+        select(InventoryReservation).where(InventoryReservation.order_id == order_id)
+    )
+    reservation.expires_at = now + timedelta(hours=1)
+    db_session.flush()
+
+    result = expire_pending_order_reservations(db_session, now=now)
+
+    assert result.orders_cancelled == 0
+    assert result.reservations_expired == 0
+    assert db_session.get(Order, order_id).status == "PENDING"
+    assert reservation.status == "ACTIVE"
+
+
+def test_expiration_does_not_cancel_paid_order(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    variant = create_stock_variant(db_session, quantity=5)
+    created = create_order(client, csrf_token, variant.id, quantity=2)
+    order_id = created.json()["id"]
+    now = datetime.now(UTC)
+
+    order = db_session.get(Order, order_id)
+    reservation = db_session.scalar(
+        select(InventoryReservation).where(InventoryReservation.order_id == order_id)
+    )
+    order.payment_status = "PAID"
+    reservation.expires_at = now - timedelta(minutes=1)
+    db_session.flush()
+
+    result = expire_pending_order_reservations(db_session, now=now)
+
+    assert result.orders_cancelled == 0
+    assert result.reservations_expired == 0
+    assert order.status == "PENDING"
+    assert reservation.status == "ACTIVE"
+
+
+def test_expiration_rejects_inconsistent_reserved_quantity(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    variant = create_stock_variant(db_session, quantity=5)
+    created = create_order(client, csrf_token, variant.id, quantity=2)
+    order_id = created.json()["id"]
+    now = datetime.now(UTC)
+
+    reservation = db_session.scalar(
+        select(InventoryReservation).where(InventoryReservation.order_id == order_id)
+    )
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant.id)
+    )
+
+    reservation.expires_at = now - timedelta(minutes=1)
+    inventory.quantity_reserved = 1
+    db_session.flush()
+
+    with pytest.raises(OrderReservationExpirationError):
+        expire_pending_order_reservations(db_session, now=now)
+
+    assert db_session.get(Order, order_id).status == "PENDING"
+    assert reservation.status == "ACTIVE"
+    assert inventory.quantity_reserved == 1
+
+
+def test_expiration_waits_until_all_order_reservations_expire(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    first_variant = create_stock_variant(db_session, quantity=5)
+
+    second_product = Product(
+        name="Segunda Camiseta",
+        base_price=Decimal("99.90"),
+        is_active=True,
+    )
+    db_session.add(second_product)
+    db_session.flush()
+
+    second_variant = ProductVariant(
+        product_id=second_product.id,
+        sku="KHD-ORDER-002",
+        size="M",
+        color="Azul",
+        price=Decimal("99.90"),
+        cost_price=Decimal("45.00"),
+        fulfillment_mode="OWN_STOCK",
+        is_active=True,
+    )
+    db_session.add(second_variant)
+    db_session.flush()
+    db_session.add(
+        Inventory(
+            variant_id=second_variant.id,
+            quantity_on_hand=5,
+            quantity_reserved=0,
+            minimum_quantity=2,
+        )
+    )
+    db_session.commit()
+
+    created = create_order(
+        client,
+        csrf_token,
+        first_variant.id,
+        extra_data={
+            "items": [
+                {"variant_id": first_variant.id, "quantity": 2},
+                {"variant_id": second_variant.id, "quantity": 1},
+            ]
+        },
+    )
+    assert created.status_code == 201, created.json()
+
+    order_id = created.json()["id"]
+    now = datetime.now(UTC)
+
+    reservations = list(
+        db_session.scalars(
+            select(InventoryReservation)
+            .where(InventoryReservation.order_id == order_id)
+            .order_by(InventoryReservation.variant_id)
+        ).all()
+    )
+    assert len(reservations) == 2
+
+    reservations[0].expires_at = now - timedelta(minutes=1)
+    reservations[1].expires_at = now + timedelta(hours=1)
+    db_session.flush()
+
+    result = expire_pending_order_reservations(db_session, now=now)
+
+    assert result.orders_cancelled == 0
+    assert result.reservations_expired == 0
+    assert db_session.get(Order, order_id).status == "PENDING"
+    assert all(item.status == "ACTIVE" for item in reservations)
+
+    reservations[1].expires_at = now - timedelta(minutes=1)
+    db_session.flush()
+
+    result = expire_pending_order_reservations(db_session, now=now)
+
+    assert result.orders_cancelled == 1
+    assert result.reservations_expired == 2
+    assert db_session.get(Order, order_id).status == "CANCELLED"
+    assert all(item.status == "EXPIRED" for item in reservations)
+
+    first_inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == first_variant.id)
+    )
+    second_inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == second_variant.id)
+    )
+
+    assert first_inventory.quantity_reserved == 0
+    assert second_inventory.quantity_reserved == 0
+    assert first_inventory.quantity_on_hand == 5
+    assert second_inventory.quantity_on_hand == 5
+
+
+def test_expiration_processes_orders_in_batches_without_releasing_twice(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    variant = create_stock_variant(db_session, quantity=5)
+    now = datetime.now(UTC)
+    order_ids = []
+
+    for _ in range(2):
+        created = create_order(client, csrf_token, variant.id, quantity=1)
+        assert created.status_code == 201
+
+        order_id = created.json()["id"]
+        order_ids.append(order_id)
+
+        reservation = db_session.scalar(
+            select(InventoryReservation).where(
+                InventoryReservation.order_id == order_id
+            )
+        )
+        reservation.expires_at = now - timedelta(minutes=1)
+        db_session.flush()
+
+    first = expire_pending_order_reservations(db_session, now=now, batch_size=1)
+    second = expire_pending_order_reservations(db_session, now=now, batch_size=1)
+    third = expire_pending_order_reservations(db_session, now=now, batch_size=1)
+
+    assert first.orders_cancelled == 1
+    assert second.orders_cancelled == 1
+    assert third.orders_cancelled == 0
+    assert first.reservations_expired == 1
+    assert second.reservations_expired == 1
+    assert third.reservations_expired == 0
+
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant.id)
+    )
+    assert inventory.quantity_on_hand == 5
+    assert inventory.quantity_reserved == 0
+
+    for order_id in order_ids:
+        assert db_session.get(Order, order_id).status == "CANCELLED"
+
+        reservation = db_session.scalar(
+            select(InventoryReservation).where(
+                InventoryReservation.order_id == order_id
+            )
+        )
+        assert reservation.status == "EXPIRED"
+
+        history_count = len(
+            db_session.scalars(
+                select(OrderStatusHistory).where(
+                    OrderStatusHistory.order_id == order_id,
+                    OrderStatusHistory.new_status == "CANCELLED",
+                )
+            ).all()
+        )
+        assert history_count == 1
+
+
+def test_expiration_respects_outer_transaction_rollback(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    variant = create_stock_variant(db_session, quantity=5)
+    created = create_order(client, csrf_token, variant.id, quantity=2)
+    order_id = created.json()["id"]
+    now = datetime.now(UTC)
+
+    reservation = db_session.scalar(
+        select(InventoryReservation).where(InventoryReservation.order_id == order_id)
+    )
+    reservation.expires_at = now - timedelta(minutes=1)
+    db_session.flush()
+
+    result = expire_pending_order_reservations(db_session, now=now)
+    assert result.orders_cancelled == 1
+
+    db_session.rollback()
+
+    order = db_session.get(Order, order_id)
+    reservation = db_session.scalar(
+        select(InventoryReservation).where(InventoryReservation.order_id == order_id)
+    )
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant.id)
+    )
+
+    assert order.status == "PENDING"
+    assert reservation.status == "ACTIVE"
+    assert inventory.quantity_reserved == 2
+    assert inventory.quantity_on_hand == 5
+
+
+def test_expiration_cli_commits_batches_and_stops_when_empty(
+    order_admin_client: tuple[TestClient, str],
+    db_session: Session,
+) -> None:
+    client, csrf_token = order_admin_client
+    variant = create_stock_variant(db_session, quantity=5)
+    now = datetime.now(UTC)
+    order_ids = []
+
+    for _ in range(2):
+        created = create_order(client, csrf_token, variant.id, quantity=1)
+        assert created.status_code == 201
+        order_ids.append(created.json()["id"])
+
+        reservation = db_session.scalar(
+            select(InventoryReservation).where(
+                InventoryReservation.order_id == order_ids[-1]
+            )
+        )
+        reservation.expires_at = now - timedelta(minutes=1)
+
+    db_session.commit()
+
+    session_factory = sessionmaker(
+        bind=db_session.get_bind(),
+        autoflush=False,
+        expire_on_commit=False,
+    )
+
+    result = run_expiration_batches(session_factory, batch_size=1)
+
+    db_session.expire_all()
+
+    assert result.orders_cancelled == 2
+    assert result.reservations_expired == 2
+
+    for order_id in order_ids:
+        assert db_session.get(Order, order_id).status == "CANCELLED"
+
+    inventory = db_session.scalar(
+        select(Inventory).where(Inventory.variant_id == variant.id)
+    )
+    assert inventory.quantity_reserved == 0
+    assert inventory.quantity_on_hand == 5
+
+    second_run = run_expiration_batches(session_factory, batch_size=1)
+
+    assert second_run.orders_cancelled == 0
+    assert second_run.reservations_expired == 0
