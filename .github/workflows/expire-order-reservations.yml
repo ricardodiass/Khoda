@@ -1,0 +1,72 @@
+name: Expire pending order reservations
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: khoda-order-reservation-expiration
+  cancel-in-progress: false
+
+jobs:
+  expire-pending-order-reservations:
+    name: Expire unpaid pending order reservations
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.3"
+          cache: pip
+
+      - name: Install application
+        run: python -m pip install -e .
+
+      - name: Validate production configuration
+        env:
+          DATABASE_URL: ${{ secrets.KHODA_DATABASE_URL }}
+          ENVIRONMENT: production
+          DEBUG: "false"
+          AI_PROVIDER: disabled
+          M2M_PEPPER_KEYS: ${{ secrets.KHODA_M2M_PEPPER_KEYS }}
+          M2M_CURRENT_PEPPER_VERSION: ${{ secrets.KHODA_M2M_CURRENT_PEPPER_VERSION }}
+        run: |
+          python - <<'PY'
+          from app.core.config import settings
+          from sqlalchemy.engine import make_url
+
+          url = make_url(settings.database_url)
+
+          if (
+              url.drivername != "postgresql+psycopg"
+              or not url.host
+              or not url.host.endswith(".neon.tech")
+              or url.database != "neondb"
+              or not url.username
+              or not url.password
+          ):
+              raise SystemExit("Configuração do banco inválida.")
+
+          if not settings.m2m_pepper_keys:
+              raise SystemExit("M2M_PEPPER_KEYS ausente.")
+
+          print("Configuração de produção validada.")
+          print("Conexão Neon e configuração M2M presentes.")
+          PY
+
+      - name: Expire expired reservations
+        env:
+          DATABASE_URL: ${{ secrets.KHODA_DATABASE_URL }}
+          ENVIRONMENT: production
+          DEBUG: "false"
+          AI_PROVIDER: disabled
+          M2M_PEPPER_KEYS: ${{ secrets.KHODA_M2M_PEPPER_KEYS }}
+          M2M_CURRENT_PEPPER_VERSION: ${{ secrets.KHODA_M2M_CURRENT_PEPPER_VERSION }}
+        run: python -m app.modules.orders.expiration_cli
