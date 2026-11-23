@@ -1,0 +1,1 @@
+"""Transactional catalog synchronization infrastructure."""

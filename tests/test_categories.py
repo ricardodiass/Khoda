@@ -1,9 +1,11 @@
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
+from app.modules.catalog_sync.models import CatalogSyncOutboxEvent
 from app.modules.products.models import Product
 
 TEST_PASSWORD = "Test-password-2026!"
@@ -167,6 +169,7 @@ def test_category_write_requires_csrf(
 
 def test_create_category(
     admin_client: tuple[TestClient, str],
+    db_session: Session,
 ) -> None:
     client, csrf_token = admin_client
 
@@ -190,6 +193,18 @@ def test_create_category(
     assert data["is_active"] is True
     assert data["created_at"] is not None
     assert data["updated_at"] is not None
+
+    event = db_session.scalar(
+        select(CatalogSyncOutboxEvent).where(
+            CatalogSyncOutboxEvent.entity_type == "category",
+            CatalogSyncOutboxEvent.source_id == "category:1",
+        )
+    )
+    assert event is not None
+    assert event.status == "pending"
+    assert event.sequence_number == 1
+    assert event.payload["name"] == "Calçados"
+    assert event.payload["parent"] is None
 
 
 def test_create_category_rejects_blank_name(
@@ -309,6 +324,7 @@ def test_update_category_rejects_empty_payload(
 
 def test_create_subcategory(
     admin_client: tuple[TestClient, str],
+    db_session: Session,
 ) -> None:
     client, csrf_token = admin_client
 
@@ -330,6 +346,18 @@ def test_create_subcategory(
     assert response.status_code == 201
     assert response.json()["name"] == "Tênis"
     assert response.json()["parent_id"] == parent.json()["id"]
+
+    child_event = db_session.scalar(
+        select(CatalogSyncOutboxEvent).where(
+            CatalogSyncOutboxEvent.entity_type == "category",
+            CatalogSyncOutboxEvent.source_id
+            == f"category:{response.json()['id']}",
+        )
+    )
+    assert child_event is not None
+    assert child_event.payload["parent"] == {
+        "source_id": f"category:{parent.json()['id']}"
+    }
 
 
 def test_create_category_rejects_invalid_parent(
@@ -545,7 +573,7 @@ def test_update_nonexistent_category(
     assert response.status_code == 404
 
 
-def test_delete_category_without_relationships(
+def test_cannot_delete_category_after_sync_event_queued(
     admin_client: tuple[TestClient, str],
 ) -> None:
     client, csrf_token = admin_client
@@ -558,10 +586,14 @@ def test_delete_category_without_relationships(
         headers={"X-CSRF-Token": csrf_token},
     )
 
-    assert response.status_code == 204
+    assert response.status_code == 409
+    assert response.json()["detail"] == (
+        "Esta categoria possui histórico de sincronização. "
+        "Desative-a em vez de excluí-la."
+    )
 
     get_response = client.get(f"/categories/{category_id}")
-    assert get_response.status_code == 404
+    assert get_response.status_code == 200
 
 
 def test_cannot_delete_category_with_subcategories(

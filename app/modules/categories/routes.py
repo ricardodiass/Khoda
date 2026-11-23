@@ -11,6 +11,8 @@ from app.modules.authentication.dependencies import (
     require_csrf,
 )
 from app.modules.authentication.models import User
+from app.modules.catalog_sync.models import CatalogSyncOutboxEvent
+from app.modules.catalog_sync.payloads import enqueue_category_sync
 from app.modules.categories.models import Category
 from app.modules.categories.schemas import (
     CategoryCreate,
@@ -195,6 +197,16 @@ def create_category(
     category = Category(**payload.model_dump())
 
     db.add(category)
+
+    try:
+        enqueue_category_sync(db, category)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Não foi possível enfileirar a sincronização da categoria.",
+        ) from None
+
     commit_or_conflict(db)
     db.refresh(category)
 
@@ -231,6 +243,15 @@ def update_category(
 
     for field, value in updates.items():
         setattr(category, field, value)
+
+    try:
+        enqueue_category_sync(db, category)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Não foi possível enfileirar a sincronização da categoria.",
+        ) from None
 
     commit_or_conflict(db)
     db.refresh(category)
@@ -269,6 +290,24 @@ def delete_category(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
                 "Não é possível excluir uma categoria que possui produtos associados."
+            ),
+        )
+
+    queued_event_id = db.scalar(
+        select(CatalogSyncOutboxEvent.id)
+        .where(
+            CatalogSyncOutboxEvent.entity_type == "category",
+            CatalogSyncOutboxEvent.source_id == f"category:{category.id}",
+        )
+        .limit(1)
+    )
+
+    if queued_event_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Esta categoria possui histórico de sincronização. "
+                "Desative-a em vez de excluí-la."
             ),
         )
 

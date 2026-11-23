@@ -15,6 +15,8 @@ from app.modules.brands.services import (
     create_brand,
     update_brand,
 )
+from app.modules.catalog_sync.models import CatalogSyncOutboxEvent
+from app.modules.catalog_sync.payloads import enqueue_brand_sync
 
 router = APIRouter(
     prefix="/brands",
@@ -105,6 +107,7 @@ def create_brand_route(
 ) -> Brand:
     try:
         brand = create_brand(db, payload.name)
+        enqueue_brand_sync(db, brand)
     except BrandSlugConflict:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -114,6 +117,12 @@ def create_brand_route(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(error),
+        ) from None
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Não foi possível enfileirar a sincronização da marca.",
         ) from None
 
     commit_or_conflict(db)
@@ -130,9 +139,28 @@ def update_brand_route(
     csrf: CsrfValidated,
 ) -> Brand:
     brand = get_brand_or_404(db, brand_id)
+    source_id = f"brand:{brand.id}"
+
+    already_enqueued = (
+        db.scalar(
+            select(CatalogSyncOutboxEvent.id)
+            .where(
+                CatalogSyncOutboxEvent.entity_type == "brand",
+                CatalogSyncOutboxEvent.source_id == source_id,
+            )
+            .limit(1)
+        )
+        is not None
+    )
 
     try:
-        update_brand(brand, payload.model_dump(exclude_unset=True), db)
+        update_brand(
+            brand,
+            payload.model_dump(exclude_unset=True),
+            db,
+            preserve_slug=already_enqueued,
+        )
+        enqueue_brand_sync(db, brand)
     except BrandSlugConflict:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -142,6 +170,12 @@ def update_brand_route(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(error),
+        ) from None
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Não foi possível enfileirar a sincronização da marca.",
         ) from None
 
     commit_or_conflict(db)

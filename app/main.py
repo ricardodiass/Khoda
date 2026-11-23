@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 import app.modules.assistant.models  # noqa: F401
+import app.modules.catalog_sync.models  # noqa: F401
 import app.modules.customers.models  # noqa: F401
 import app.modules.inventory.models  # noqa: F401
 import app.modules.orders.models  # noqa: F401

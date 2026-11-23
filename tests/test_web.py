@@ -49,6 +49,7 @@ def test_static_files_are_available(client: TestClient) -> None:
         "/static/js/suppliers.js",
         "/static/js/products.js",
         "/static/js/categories.js",
+        "/static/js/brands.js",
         "/static/js/assistant.js",
         "/static/img/khoda-bear.svg",
     ]
@@ -92,6 +93,8 @@ def test_dashboard_loads_for_authenticated_user(
     assert "Produtos cadastrados" in response.text
     assert 'href="/dashboard/products"' in response.text
     assert 'href="/dashboard/categories"' in response.text
+    assert 'href="/dashboard/brands"' in response.text
+    assert "Gerencie as marcas do catálogo" in response.text
     assert 'id="logout-button"' in response.text
 
 
@@ -215,6 +218,77 @@ def test_dashboard_summary_returns_current_database_metrics(
     assert '<strong id="metric-orders">3</strong>' in dashboard_response.text
     assert '<strong id="metric-active-suppliers">2</strong>' in dashboard_response.text
     assert '<strong id="metric-available-stock">17</strong>' in dashboard_response.text
+
+
+
+def test_brands_page_redirects_unauthenticated_user(
+    client: TestClient,
+) -> None:
+    response = client.get(
+        "/dashboard/brands",
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 303
+    assert response.headers["location"] == "/"
+
+
+def test_brands_page_loads_for_authenticated_admin(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    create_test_user(db_session)
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "khoda@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/brands")
+
+    assert response.status_code == 200
+    assert "Marcas | Khoda" in response.text
+    assert "/static/js/brands.js" in response.text
+    assert 'id="brand-list"' in response.text
+    assert 'id="brand-form"' in response.text
+    assert 'id="brand-confirmation"' in response.text
+    assert 'href="/dashboard/brands" class="nav-link active"' in response.text
+    assert 'id="logout-button"' in response.text
+
+
+def test_brands_page_rejects_non_admin_user(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user = User(
+        name="Usuário Comum",
+        email="brands-user@example.com",
+        password_hash=hash_password(TEST_PASSWORD),
+        is_active=True,
+        is_superuser=False,
+    )
+    db_session.add(user)
+    db_session.commit()
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "brands-user@example.com",
+            "password": TEST_PASSWORD,
+        },
+    )
+    assert login_response.status_code == 200
+
+    response = client.get("/dashboard/brands")
+
+    assert response.status_code == 403
+    assert response.json()["detail"] == (
+        "Acesso permitido somente a administradores."
+    )
 
 
 def test_suppliers_page_redirects_unauthenticated_user(
@@ -455,6 +529,10 @@ def test_category_and_supplier_scripts_support_deletion(
         assert '"Excluir"' in response.text
         assert 'method: "DELETE"' in response.text
         assert "pending" in response.text
+
+        if filename == "categories.js":
+            assert "histórico de sincronização" in response.text
+            assert "desative a categoria" in response.text
 
 
 def test_assistant_page_redirects_unauthenticated_user(

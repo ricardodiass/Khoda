@@ -508,8 +508,10 @@ function openCategoryConfirmation(category, action = "status") {
         confirmationTitle.textContent = "Excluir categoria permanentemente?";
         confirmationMessage.textContent =
             `${category.name} será excluída permanentemente. `
-            + "Essa ação não pode ser desfeita. Categorias com produtos "
-            + "ou subcategorias associadas não podem ser excluídas.";
+            + "Essa ação não pode ser desfeita. Categorias com produtos, "
+            + "subcategorias ou histórico de sincronização não podem ser "
+            + "excluídas. Nesses casos, desative a categoria para preservar "
+            + "os vínculos e o histórico.";
 
         confirmActionButton.textContent = "Excluir categoria";
     } else {

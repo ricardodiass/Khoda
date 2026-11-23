@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
 from app.modules.brands.models import Brand
+from app.modules.catalog_sync.models import CatalogSyncOutboxEvent
 from app.modules.inventory.models import Inventory
 from app.modules.products.models import Product, ProductVariant
 
@@ -666,3 +667,301 @@ def test_delete_product_deactivates_variants_and_preserves_inventory(
 
     db_session.refresh(inventory)
     assert inventory.quantity_on_hand == 6
+
+
+def test_product_sync_preview_reports_missing_requirements(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    created = client.post(
+        "/products",
+        json={
+            "name": "Produto para validar integração",
+            "base_price": "100.00",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201
+
+    response = client.get(
+        f"/products/{created.json()['id']}/sync/preview"
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ready"] is False
+    assert any("marca" in issue.lower() for issue in body["issues"])
+    assert any("categoria" in issue.lower() for issue in body["issues"])
+    assert any("variante" in issue.lower() for issue in body["issues"])
+
+
+def test_product_sync_rejects_invalid_snapshot_without_enqueue(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    csrf = login_test_user(client, db_session)
+
+    created = client.post(
+        "/products",
+        json={
+            "name": "Produto não pronto para envio",
+            "base_price": "150.00",
+        },
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert created.status_code == 201
+
+    product_id = created.json()["id"]
+    response = client.post(
+        f"/products/{product_id}/sync",
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "product_sync_not_ready"
+
+    event = db_session.scalar(
+        select(CatalogSyncOutboxEvent.id).where(
+            CatalogSyncOutboxEvent.entity_type == "product",
+            CatalogSyncOutboxEvent.source_id == f"product:{product_id}",
+        )
+    )
+    assert event is None
+
+
+def test_product_sync_status_requires_admin_and_returns_empty_list(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    login_test_user(client, db_session)
+
+    response = client.get("/products/sync/status")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def _make_test_png(color: str = "purple") -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    output = BytesIO()
+    Image.new("RGB", (120, 100), color=color).save(output, format="PNG")
+    return output.getvalue()
+
+
+def _make_test_gif() -> bytes:
+    from io import BytesIO
+
+    from PIL import Image
+
+    output = BytesIO()
+    Image.new("RGB", (120, 100), color="red").save(output, format="GIF")
+    return output.getvalue()
+
+
+def _create_product_for_image_tests(client, db_session):
+    csrf_token = login_test_user(client, db_session)
+
+    response = client.post(
+        "/products",
+        json=product_payload(),
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert response.status_code == 201
+
+    return response.json()["id"], csrf_token
+
+
+def test_product_images_upload_convert_and_set_first_as_primary(
+    client,
+    db_session,
+    monkeypatch,
+):
+    from app.modules.products import routes as product_routes
+
+    product_id, csrf_token = _create_product_for_image_tests(
+        client,
+        db_session,
+    )
+    uploaded = {}
+
+    def fake_put(storage_key, content, sha256):
+        uploaded[storage_key] = (content, sha256)
+
+    monkeypatch.setattr(product_routes, "put_product_image", fake_put)
+
+    response = client.post(
+        f"/products/{product_id}/images",
+        headers={"X-CSRF-Token": csrf_token},
+        files=[
+            ("files", ("frente.png", _make_test_png(), "image/png")),
+            (
+                "files",
+                ("lateral.png", _make_test_png("blue"), "image/png"),
+            ),
+        ],
+    )
+
+    assert response.status_code == 201
+    images = response.json()
+
+    assert len(images) == 2
+    assert images[0]["is_primary"] is True
+    assert images[1]["is_primary"] is False
+    assert images[0]["media_type"] == "image/webp"
+    assert images[0]["alt_text"].startswith("Camiseta Khoda")
+    assert images[0]["size_bytes"] > 0
+    assert len(images[0]["sha256"]) == 64
+    assert len(uploaded) == 2
+
+    for storage_key, (content, digest) in uploaded.items():
+        assert storage_key.startswith(
+            f"catalog/khoda-admin/product:{product_id}/images/"
+        )
+        assert content[:4] == b"RIFF"
+        assert content[8:12] == b"WEBP"
+        assert len(content) <= 10 * 1024 * 1024
+        assert len(digest) == 64
+
+    listed_products = client.get("/products")
+    assert listed_products.status_code == 200
+
+    listed_product = next(
+        item for item in listed_products.json()
+        if item["id"] == product_id
+    )
+    assert len(listed_product["images"]) == 2
+
+
+def test_product_images_can_change_primary_reorder_and_remove(
+    client,
+    db_session,
+    monkeypatch,
+):
+    from app.modules.products import routes as product_routes
+
+    product_id, csrf_token = _create_product_for_image_tests(
+        client,
+        db_session,
+    )
+
+    monkeypatch.setattr(
+        product_routes,
+        "put_product_image",
+        lambda *_args: None,
+    )
+    deleted_keys = []
+    monkeypatch.setattr(
+        product_routes,
+        "delete_product_image",
+        deleted_keys.append,
+    )
+
+    upload = client.post(
+        f"/products/{product_id}/images",
+        headers={"X-CSRF-Token": csrf_token},
+        files=[
+            ("files", ("frente.png", _make_test_png(), "image/png")),
+            ("files", ("lateral.png", _make_test_png("blue"), "image/png")),
+        ],
+    )
+    assert upload.status_code == 201
+
+    first, second = upload.json()
+
+    promote = client.patch(
+        f"/products/{product_id}/images/{second['id']}",
+        json={"is_primary": True},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert promote.status_code == 200
+    assert promote.json()["is_primary"] is True
+
+    reorder = client.patch(
+        f"/products/{product_id}/images/{second['id']}",
+        json={"sort_order": 0},
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert reorder.status_code == 200
+    assert reorder.json()["sort_order"] == 0
+
+    delete = client.delete(
+        f"/products/{product_id}/images/{second['id']}",
+        headers={"X-CSRF-Token": csrf_token},
+    )
+    assert delete.status_code == 200
+    assert delete.json() == {"deleted": True}
+    assert len(deleted_keys) == 1
+
+    remaining = client.get(f"/products/{product_id}/images")
+    assert remaining.status_code == 200
+    assert len(remaining.json()) == 1
+    assert remaining.json()[0]["id"] == first["id"]
+    assert remaining.json()[0]["is_primary"] is True
+
+
+def test_product_images_reject_invalid_file(
+    client,
+    db_session,
+    monkeypatch,
+):
+    from app.modules.products import routes as product_routes
+
+    product_id, csrf_token = _create_product_for_image_tests(
+        client,
+        db_session,
+    )
+
+    monkeypatch.setattr(
+        product_routes,
+        "put_product_image",
+        lambda *_args: None,
+    )
+
+    response = client.post(
+        f"/products/{product_id}/images",
+        headers={"X-CSRF-Token": csrf_token},
+        files=[
+            (
+                "files",
+                ("formato-nao-suportado.gif", _make_test_gif(), "image/gif"),
+            ),
+        ],
+    )
+
+    assert response.status_code == 422
+    assert "Formato não aceito" in response.json()["detail"]
+
+
+def test_product_images_return_service_unavailable_without_storage(
+    client,
+    db_session,
+    monkeypatch,
+):
+    from app.core.object_storage import ObjectStorageUnavailable
+    from app.modules.products import routes as product_routes
+
+    product_id, csrf_token = _create_product_for_image_tests(
+        client,
+        db_session,
+    )
+
+    def unavailable(*_args):
+        raise ObjectStorageUnavailable()
+
+    monkeypatch.setattr(product_routes, "put_product_image", unavailable)
+
+    response = client.post(
+        f"/products/{product_id}/images",
+        headers={"X-CSRF-Token": csrf_token},
+        files=[
+            ("files", ("frente.png", _make_test_png(), "image/png")),
+        ],
+    )
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "60"

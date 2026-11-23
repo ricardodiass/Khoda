@@ -7,7 +7,7 @@
     <title>Produtos | Khoda</title>
     <link rel="icon" href="/static/img/khoda-bear.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/static/css/app.css">
-    <script src="/static/js/products.js?v=20261111-1" defer></script>
+    <script src="/static/js/products.js?v=20261118-1" defer></script>
 </head>
 
 <body class="dashboard-page">
@@ -24,6 +24,7 @@
     <span class="sidebar-label">GESTÃO DA LOJA</span>
     <a href="/dashboard/products" class="nav-link active" aria-current="page"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="13" rx="2"/><path d="M8 8V6a4 4 0 0 1 8 0v2"/></svg></span> Produtos</a>
     <a href="/dashboard/categories" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/></svg></span> Categorias</a>
+    <a href="/dashboard/brands" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m20 13-7 7L3 10V3h7l10 10Z"/><circle cx="7.5" cy="7.5" r="1"/></svg></span> Marcas</a>
     <a href="/dashboard/inventory" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Z"/><path d="m3 7 9 4v10l-9-4V7Z"/><path d="m21 7-9 4v10l9-4V7Z"/></svg></span> Estoque</a>
     <a href="/dashboard/suppliers" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="7" width="13" height="11" rx="1.5"/><path d="M15.5 11h3l3 3v4h-6"/><circle cx="7" cy="19" r="2"/><circle cx="18" cy="19" r="2"/></svg></span> Fornecedores</a>
     <a href="/dashboard/orders" class="nav-link"><span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg></span> Pedidos</a>
@@ -96,12 +97,13 @@
                             <th>Variantes</th>
                             <th>Preço base</th>
                             <th>Situação</th>
+                            <th>Loja virtual</th>
                             <th>Ações</th>
                         </tr>
                     </thead>
                     <tbody id="product-list">
                         <tr>
-                            <td colspan="6">Carregando produtos...</td>
+                            <td colspan="7">Carregando produtos...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -127,6 +129,12 @@
                         <input id="product-name" maxlength="180" required>
                     </label>
 
+                    <label>Categoria *
+                        <select id="product-category-id" required>
+                            <option value="">Selecione uma categoria</option>
+                        </select>
+                    </label>
+
                     <label>Marca
                         <select id="product-brand-id">
                             <option value="">Sem marca associada</option>
@@ -143,6 +151,43 @@
                         <input id="product-description">
                     </label>
                 </div>
+
+                <section class="product-image-manager">
+                    <div class="product-image-manager-heading">
+                        <div>
+                            <span class="eyebrow">MÍDIA DO CATÁLOGO</span>
+                            <h2>Fotos do produto</h2>
+                            <p>Até 20 imagens por produto. Os arquivos são convertidos para WebP.</p>
+                        </div>
+                    </div>
+
+                    <label class="product-image-upload">
+                        <span>Selecionar fotos</span>
+                        <input
+                            id="product-image-input"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            multiple
+                        >
+                    </label>
+
+                    <p class="product-image-help">
+                        JPEG, PNG ou WebP. Até 15 MB por arquivo original.
+                        A primeira foto será definida como principal.
+                    </p>
+
+                    <div
+                        id="product-image-pending"
+                        class="product-image-grid"
+                        aria-live="polite"
+                    ></div>
+
+                    <div
+                        id="product-image-gallery"
+                        class="product-image-grid"
+                        aria-live="polite"
+                    ></div>
+                </section>
 
                 <div id="variant-editor">
                     <div class="supplier-form-heading variant-heading">
@@ -174,6 +219,38 @@
                 </div>
             </form>
         </section>
+
+            <div
+                id="product-sync-modal"
+                class="confirmation-overlay"
+                hidden
+                aria-hidden="true"
+            >
+                <div
+                    class="confirmation-dialog"
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="product-sync-title"
+                >
+                    <div class="confirmation-icon"><span>↗</span></div>
+                    <span class="eyebrow">INTEGRAÇÃO KHODA</span>
+                    <h2 id="product-sync-title">Enviar produto para a loja?</h2>
+                    <p id="product-sync-description">
+                        Validando os dados do produto...
+                    </p>
+                    <ul id="product-sync-issues" class="product-sync-issues"></ul>
+                    <div class="confirmation-actions">
+                        <button type="button" id="cancel-product-sync"
+                            class="secondary-button">
+                            Voltar
+                        </button>
+                        <button type="button" id="confirm-product-sync"
+                            class="login-button" disabled>
+                            Enviar para loja
+                        </button>
+                    </div>
+                </div>
+            </div>
 
             <div
                 id="product-confirmation"

@@ -46,13 +46,22 @@ def create_brand(db: Session, name: str) -> Brand:
     return brand
 
 
-def update_brand(brand: Brand, updates: dict[str, object], db: Session) -> Brand:
+def update_brand(
+    brand: Brand,
+    updates: dict[str, object],
+    db: Session,
+    *,
+    preserve_slug: bool = False,
+) -> Brand:
     if "name" in updates:
         name = str(updates["name"])
-        slug = slugify_brand_name(name)
-        ensure_unique_brand_slug(db, slug, excluding_brand_id=brand.id)
+
+        if not preserve_slug:
+            slug = slugify_brand_name(name)
+            ensure_unique_brand_slug(db, slug, excluding_brand_id=brand.id)
+            brand.slug = slug
+
         brand.name = name
-        brand.slug = slug
 
     if "is_active" in updates:
         brand.is_active = bool(updates["is_active"])

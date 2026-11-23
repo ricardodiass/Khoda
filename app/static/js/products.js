@@ -8,6 +8,7 @@ const variantList = document.querySelector("#variant-list");
 const variantEditor = document.querySelector("#variant-editor");
 const productFeedback = document.querySelector("#product-feedback");
 const brandSelect = document.querySelector("#product-brand-id");
+const categorySelect = document.querySelector("#product-category-id");
 const legacyBrandNote = document.querySelector("#legacy-brand-note");
 const dashboardFeedback = document.querySelector("#dashboard-feedback");
 const saveButton = document.querySelector("#save-product-button");
@@ -19,10 +20,28 @@ const confirmActionButton = document.querySelector("#confirm-product-action");
 const cancelConfirmationButton = document.querySelector(
     "#cancel-product-confirmation"
 );
+const productSyncModal = document.querySelector("#product-sync-modal");
+const productSyncDescription = document.querySelector("#product-sync-description");
+const productSyncIssues = document.querySelector("#product-sync-issues");
+const cancelProductSyncButton = document.querySelector("#cancel-product-sync");
+const confirmProductSyncButton = document.querySelector("#confirm-product-sync");
+const productImageInput = document.querySelector("#product-image-input");
+const productImagePending = document.querySelector("#product-image-pending");
+const productImageGallery = document.querySelector("#product-image-gallery");
+
+let selectedImageFiles = [];
+let selectedImageObjectUrls = [];
+let savedProductImages = [];
+let galleryProductId = null;
 
 let products = [];
 let brands = [];
+let categories = [];
+let productSyncStatuses = new Map();
+let pendingSyncProduct = null;
 let brandsLoaded = false;
+let categoriesLoaded = false;
+let categoriesLoadError = null;
 let brandsLoadError = null;
 let editingProductId = null;
 let pendingProduct = null;
@@ -65,9 +84,264 @@ function clearFeedback(element) {
     element.classList.remove("is-visible");
 }
 
+
+
+function clearPendingImagePreviews() {
+    selectedImageObjectUrls.forEach((url) => URL.revokeObjectURL(url));
+    selectedImageObjectUrls = [];
+    productImagePending.replaceChildren();
+}
+
+function clearProductImageState() {
+    clearPendingImagePreviews();
+    selectedImageFiles = [];
+    savedProductImages = [];
+    galleryProductId = null;
+    productImageInput.value = "";
+    productImageGallery.replaceChildren();
+}
+
+function renderPendingProductImages() {
+    clearPendingImagePreviews();
+
+    selectedImageFiles.forEach((file, index) => {
+        const card = document.createElement("article");
+        card.className = "product-image-card is-pending";
+
+        const url = URL.createObjectURL(file);
+        selectedImageObjectUrls.push(url);
+
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = file.name;
+
+        const details = document.createElement("div");
+        details.className = "product-image-card-details";
+
+        const name = document.createElement("strong");
+        name.textContent = file.name;
+
+        const status = document.createElement("span");
+        status.textContent = "Aguardando envio";
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "product-image-action is-danger";
+        removeButton.textContent = "Remover";
+        removeButton.addEventListener("click", () => {
+            selectedImageFiles.splice(index, 1);
+            renderPendingProductImages();
+        });
+
+        details.append(name, status, removeButton);
+        card.append(image, details);
+        productImagePending.append(card);
+    });
+}
+
+function renderSavedProductImages(images = []) {
+    savedProductImages = [...images].sort(
+        (a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id),
+    );
+
+    productImageGallery.replaceChildren();
+
+    if (!galleryProductId || savedProductImages.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "product-image-empty";
+        empty.textContent = galleryProductId
+            ? "Nenhuma foto enviada para este produto."
+            : "As fotos serão enviadas depois de salvar o produto.";
+        productImageGallery.append(empty);
+        return;
+    }
+
+    savedProductImages.forEach((image, index) => {
+        const card = document.createElement("article");
+        card.className = "product-image-card";
+
+        const preview = document.createElement("img");
+        preview.src =
+            `/products/${galleryProductId}/images/${image.id}/content`;
+        preview.alt = image.alt_text;
+
+        const details = document.createElement("div");
+        details.className = "product-image-card-details";
+
+        const title = document.createElement("strong");
+        title.textContent = image.is_primary
+            ? "Foto principal"
+            : `Foto ${index + 1}`;
+
+        const size = document.createElement("span");
+        size.textContent = `${(image.size_bytes / 1024).toFixed(0)} KB`;
+
+        const actions = document.createElement("div");
+        actions.className = "product-image-actions";
+
+        if (!image.is_primary) {
+            const primaryButton = document.createElement("button");
+            primaryButton.type = "button";
+            primaryButton.className = "product-image-action";
+            primaryButton.textContent = "Definir principal";
+            primaryButton.addEventListener("click", async () => {
+                await runImageAction(async () => {
+                    await apiRequest(
+                        `/products/${galleryProductId}/images/${image.id}`,
+                        {
+                            method: "PATCH",
+                            body: JSON.stringify({is_primary: true}),
+                        },
+                    );
+                    await refreshProductImages(galleryProductId);
+                });
+            });
+            actions.append(primaryButton);
+        }
+
+        const moveUpButton = document.createElement("button");
+        moveUpButton.type = "button";
+        moveUpButton.className = "product-image-action";
+        moveUpButton.textContent = "↑";
+        moveUpButton.title = "Mover para cima";
+        moveUpButton.disabled = index === 0;
+        moveUpButton.addEventListener("click", async () => {
+            await moveProductImage(index, -1);
+        });
+
+        const moveDownButton = document.createElement("button");
+        moveDownButton.type = "button";
+        moveDownButton.className = "product-image-action";
+        moveDownButton.textContent = "↓";
+        moveDownButton.title = "Mover para baixo";
+        moveDownButton.disabled = index === savedProductImages.length - 1;
+        moveDownButton.addEventListener("click", async () => {
+            await moveProductImage(index, 1);
+        });
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "product-image-action is-danger";
+        removeButton.textContent = "Excluir";
+        removeButton.addEventListener("click", async () => {
+            if (!window.confirm("Excluir esta foto do produto?")) {
+                return;
+            }
+
+            await runImageAction(async () => {
+                await apiRequest(
+                    `/products/${galleryProductId}/images/${image.id}`,
+                    {method: "DELETE"},
+                );
+                await refreshProductImages(galleryProductId);
+            });
+        });
+
+        actions.append(moveUpButton, moveDownButton, removeButton);
+        details.append(title, size, actions);
+        card.append(preview, details);
+        productImageGallery.append(card);
+    });
+}
+
+async function runImageAction(action) {
+    clearFeedback(productFeedback);
+
+    try {
+        await action();
+        const product = products.find((item) => item.id === galleryProductId);
+        if (product) {
+            product.images = [...savedProductImages];
+        }
+    } catch (error) {
+        showFeedback(productFeedback, error.message);
+    }
+}
+
+async function refreshProductImages(productId) {
+    const images = await apiRequest(`/products/${productId}/images`);
+    galleryProductId = productId;
+    renderSavedProductImages(images);
+
+    const product = products.find((item) => item.id === productId);
+    if (product) {
+        product.images = [...images];
+    }
+}
+
+async function moveProductImage(index, direction) {
+    const targetIndex = index + direction;
+
+    if (
+        targetIndex < 0 ||
+        targetIndex >= savedProductImages.length
+    ) {
+        return;
+    }
+
+    const reordered = [...savedProductImages];
+    [reordered[index], reordered[targetIndex]] =
+        [reordered[targetIndex], reordered[index]];
+
+    await runImageAction(async () => {
+        for (let position = 0; position < reordered.length; position += 1) {
+            await apiRequest(
+                `/products/${galleryProductId}/images/${reordered[position].id}`,
+                {
+                    method: "PATCH",
+                    body: JSON.stringify({sort_order: position}),
+                },
+            );
+        }
+        await refreshProductImages(galleryProductId);
+    });
+}
+
+async function uploadPendingProductImages(productId) {
+    const maxBatchSize = 10;
+
+    while (selectedImageFiles.length > 0) {
+        const batch = selectedImageFiles.slice(0, maxBatchSize);
+        const formData = new FormData();
+
+        batch.forEach((file) => formData.append("files", file, file.name));
+
+        await apiRequest(`/products/${productId}/images`, {
+            method: "POST",
+            body: formData,
+        });
+
+        selectedImageFiles.splice(0, batch.length);
+        renderPendingProductImages();
+        await refreshProductImages(productId);
+    }
+}
+
+productImageInput.addEventListener("change", () => {
+    const incoming = Array.from(productImageInput.files || []);
+    productImageInput.value = "";
+
+    const total = savedProductImages.length + selectedImageFiles.length
+        + incoming.length;
+
+    if (total > 20) {
+        showFeedback(
+            productFeedback,
+            "Cada produto pode ter no máximo 20 imagens.",
+        );
+        return;
+    }
+
+    selectedImageFiles.push(...incoming);
+    renderPendingProductImages();
+});
+
 async function apiRequest(url, options = {}) {
+    const isFormData = options.body instanceof FormData;
     const headers = {
-        ...(options.body ? {"Content-Type": "application/json"} : {}),
+        ...(options.body && !isFormData
+            ? {"Content-Type": "application/json"}
+            : {}),
         ...options.headers,
     };
 
@@ -175,12 +449,33 @@ function addVariantRow(values = {}) {
 
     fields.append(
         createVariantField("SKU *", "sku"),
-        createVariantField("Tamanho", "size"),
-        createVariantField("Cor", "color"),
+        createVariantField("Tamanho *", "size"),
+        createVariantField("Cor *", "color"),
         createVariantField("Modelo", "model"),
         createVariantField("Preço (R$)", "price", "number"),
         createVariantField("Custo (R$)", "cost_price", "number"),
     );
+
+    const sizeSystemLabel = document.createElement("label");
+    const sizeSystemText = document.createElement("span");
+    const sizeSystemSelect = document.createElement("select");
+
+    sizeSystemText.textContent = "Sistema de numeração *";
+    sizeSystemSelect.dataset.field = "size_system";
+    sizeSystemSelect.required = true;
+    sizeSystemSelect.add(new Option("Selecione", ""));
+
+    [
+        ["BR", "Brasil (BR)"],
+        ["US", "Estados Unidos (US)"],
+        ["EU", "Europa (EU)"],
+        ["UK", "Reino Unido (UK)"],
+    ].forEach(([value, label]) => {
+        sizeSystemSelect.add(new Option(label, value));
+    });
+
+    sizeSystemLabel.append(sizeSystemText, sizeSystemSelect);
+    fields.append(sizeSystemLabel);
 
     const modeLabel = document.createElement("label");
     const modeText = document.createElement("span");
@@ -236,6 +531,7 @@ function collectVariants() {
         return {
             sku: value("sku"),
             size: value("size"),
+            size_system: value("size_system"),
             color: value("color"),
             model: value("model"),
             price: value("price"),
@@ -253,7 +549,7 @@ function renderProducts() {
         const row = document.createElement("tr");
         const cell = document.createElement("td");
 
-        cell.colSpan = 6;
+        cell.colSpan = 7;
         cell.textContent = "Nenhum produto encontrado.";
 
         row.append(cell);
@@ -299,7 +595,42 @@ function renderProducts() {
 
         const actions = document.createElement("div");
         actions.className = "supplier-actions product-actions";
-        actions.append(editButton, deleteButton);
+        const syncButton = document.createElement("button");
+        syncButton.type = "button";
+        syncButton.textContent = "Enviar para loja";
+        syncButton.className = "supplier-action-button";
+        syncButton.dataset.action = "sync";
+        syncButton.dataset.id = product.id;
+
+        const syncCell = document.createElement("td");
+        const syncStatus = productSyncStatuses.get(product.id);
+        const syncBadge = document.createElement("span");
+        syncBadge.className = "supplier-status-badge";
+
+        const syncLabels = {
+            pending: ["Aguardando", "inactive"],
+            processing: ["Enviando", "active"],
+            retry: ["Nova tentativa", "inactive"],
+            succeeded: ["Sincronizado", "active"],
+            blocked: ["Erro", "inactive"],
+            reconciliation_required: ["Revisão necessária", "inactive"],
+        };
+
+        const [syncLabel, syncClass] = syncStatus
+            ? (syncLabels[syncStatus.status] || ["Não identificado", "inactive"])
+            : ["Não enviado", "inactive"];
+
+        syncBadge.textContent = syncLabel;
+        syncBadge.classList.add(syncClass);
+        syncCell.append(syncBadge);
+
+        if (syncStatus?.last_error_message) {
+            const errorNote = document.createElement("small");
+            errorNote.textContent = syncStatus.last_error_message;
+            syncCell.append(errorNote);
+        }
+
+        actions.append(editButton, syncButton, deleteButton);
         actionsCell.append(actions);
 
         row.append(
@@ -313,6 +644,7 @@ function renderProducts() {
                 })
             ),
             statusCell,
+            syncCell,
             actionsCell,
         );
 
@@ -322,11 +654,26 @@ function renderProducts() {
     productCount.textContent = `${products.length} produto(s)`;
 }
 
+async function loadProductSyncStatuses() {
+    try {
+        const statuses = await apiRequest("/products/sync/status");
+        productSyncStatuses = new Map(
+            statuses.map((item) => [item.product_id, item])
+        );
+    } catch (error) {
+        productSyncStatuses = new Map();
+        console.error(
+            "Não foi possível carregar status de sincronização:",
+            error,
+        );
+    }
+}
+
 async function loadProducts() {
     clearFeedback(dashboardFeedback);
 
     productList.innerHTML =
-        '<tr><td colspan="6">Carregando produtos...</td></tr>';
+        '<tr><td colspan="7">Carregando produtos...</td></tr>';
 
     try {
         const query = new URLSearchParams({limit: "100"});
@@ -340,6 +687,7 @@ async function loadProducts() {
         }
 
         products = await apiRequest(`/products?${query.toString()}`);
+        await loadProductSyncStatuses();
         renderProducts();
     } catch (error) {
         productList.replaceChildren();
@@ -388,6 +736,73 @@ async function loadBrands() {
     }
 }
 
+function renderCategoryOptions(selectedCategoryId = null) {
+    categorySelect.replaceChildren();
+    categorySelect.add(new Option("Selecione uma categoria", ""));
+
+    categories.forEach((category) => {
+        categorySelect.add(new Option(category.name, String(category.id)));
+    });
+
+    if (
+        selectedCategoryId !== null &&
+        !categories.some((category) => category.id === selectedCategoryId)
+    ) {
+        const existing = new Option(
+            "Categoria atual indisponível — selecione outra",
+            String(selectedCategoryId),
+        );
+        existing.disabled = true;
+        categorySelect.add(existing);
+    }
+
+    categorySelect.value = selectedCategoryId
+        ? String(selectedCategoryId)
+        : "";
+}
+
+async function loadCategories() {
+    categoriesLoaded = false;
+    categoriesLoadError = null;
+    categorySelect.disabled = true;
+
+    try {
+        const loaded = [];
+        let offset = 0;
+
+        while (true) {
+            const page = await apiRequest(
+                `/categories?is_active=true&offset=${offset}&limit=100`
+            );
+            loaded.push(...page);
+
+            if (page.length < 100) {
+                break;
+            }
+            offset += page.length;
+        }
+
+        categories = loaded;
+        categoriesLoaded = true;
+        categorySelect.disabled = false;
+
+        const currentProduct = products.find(
+            (product) => product.id === editingProductId
+        );
+        renderCategoryOptions(currentProduct?.category_id ?? null);
+    } catch (error) {
+        categoriesLoadError = error.message;
+        categorySelect.replaceChildren(
+            new Option("Categorias indisponíveis", "")
+        );
+        categorySelect.disabled = true;
+        showFeedback(
+            dashboardFeedback,
+            `Não foi possível carregar as categorias: ${error.message}`,
+        );
+    }
+}
+
 function renderBrandOptions(selectedBrand = null) {
     brandSelect.replaceChildren();
 
@@ -428,9 +843,13 @@ function renderBrandOptions(selectedBrand = null) {
 function openNewProductForm() {
     editingProductId = null;
     productForm.reset();
+    clearProductImageState();
+    renderPendingProductImages();
+    renderSavedProductImages([]);
     variantList.replaceChildren();
     document.querySelector("#existing-variants").replaceChildren();
     renderBrandOptions();
+    renderCategoryOptions();
     legacyBrandNote.hidden = true;
     legacyBrandNote.textContent = "";
 
@@ -472,7 +891,9 @@ function renderExistingVariants(variants) {
 
         const details = document.createElement("span");
         details.textContent = [
-            variant.size ? `Nº ${variant.size}` : "Padrão",
+            variant.size
+                ? `Nº ${variant.size} (${variant.size_system || "sistema não definido"})`
+                : "Padrão",
             variant.color,
             variant.sku,
         ].filter(Boolean).join(" · ");
@@ -491,9 +912,13 @@ function renderExistingVariants(variants) {
 function openEditProductForm(product) {
     editingProductId = product.id;
     productForm.reset();
+    clearProductImageState();
+    galleryProductId = product.id;
+    renderSavedProductImages(product.images || []);
 
     document.querySelector("#product-name").value = product.name;
     renderBrandOptions(product.brand_entity || null);
+    renderCategoryOptions(product.category_id);
 
     if (product.brand) {
         legacyBrandNote.textContent = product.brand_id
@@ -532,6 +957,7 @@ function openEditProductForm(product) {
 function closeProductForm() {
     productPanel.hidden = true;
     productForm.reset();
+    clearProductImageState();
     variantList.replaceChildren();
     document.querySelector("#existing-variants").replaceChildren();
     legacyBrandNote.hidden = true;
@@ -550,6 +976,16 @@ async function saveProduct(event) {
         } else {
             showBrandLoadingMessage();
         }
+        return;
+    }
+
+    if (!categoriesLoaded) {
+        showFeedback(
+            productFeedback,
+            categoriesLoadError
+                ? `Erro ao carregar categorias: ${categoriesLoadError}`
+                : "Aguarde o carregamento das categorias.",
+        );
         return;
     }
 
@@ -589,6 +1025,17 @@ async function saveProduct(event) {
         base_price: document.querySelector("#product-base-price").value,
     };
 
+    const selectedCategoryId = categorySelect.value
+        ? Number(categorySelect.value)
+        : null;
+
+    if (
+        !isEditing ||
+        selectedCategoryId !== currentProduct?.category_id
+    ) {
+        payload.category_id = selectedCategoryId;
+    }
+
     const selectedBrandId = brandSelect.value
         ? Number(brandSelect.value)
         : null;
@@ -605,7 +1052,9 @@ async function saveProduct(event) {
     }
 
     const productId = editingProductId;
+    let savedProductId = productId;
     let productUpdated = false;
+    let productSaved = false;
 
     saveButton.disabled = true;
     saveButton.textContent = "Salvando...";
@@ -617,6 +1066,7 @@ async function saveProduct(event) {
                 body: JSON.stringify(payload),
             });
             productUpdated = true;
+            productSaved = true;
 
             for (const variant of variantsToAdd) {
                 await apiRequest(`/products/${productId}/variants`, {
@@ -625,10 +1075,22 @@ async function saveProduct(event) {
                 });
             }
         } else {
-            await apiRequest("/products", {
+            const created = await apiRequest("/products", {
                 method: "POST",
                 body: JSON.stringify(payload),
             });
+            savedProductId = created.id;
+            editingProductId = savedProductId;
+            productSaved = true;
+
+            variantList.replaceChildren();
+            renderExistingVariants(created.variants || []);
+            await loadProducts();
+        }
+
+        if (selectedImageFiles.length > 0) {
+            saveButton.textContent = "Enviando fotos...";
+            await uploadPendingProductImages(savedProductId);
         }
 
         closeProductForm();
@@ -637,20 +1099,38 @@ async function saveProduct(event) {
         showFeedback(
             dashboardFeedback,
             isEditing
-                ? "Produto e variantes atualizados com sucesso."
+                ? "Produto, variantes e fotos atualizados com sucesso."
                 : "Produto cadastrado com sucesso.",
         );
     } catch (error) {
-        showFeedback(
-            productFeedback,
-            productUpdated
-                ? `Produto atualizado, mas houve falha ao adicionar variante: ${error.message}`
-                : error.message,
-        );
-        await loadProducts();
+        if (productSaved && savedProductId !== null) {
+            editingProductId = savedProductId;
+            await loadProducts();
+
+            const savedProduct = products.find(
+                (item) => item.id === savedProductId
+            );
+            if (savedProduct) {
+                renderExistingVariants(savedProduct.variants || []);
+                renderSavedProductImages(savedProduct.images || []);
+            }
+
+            showFeedback(
+                productFeedback,
+                `Produto salvo, mas uma etapa de fotos ou variantes falhou: ${error.message}`,
+            );
+        } else {
+            showFeedback(
+                productFeedback,
+                productUpdated
+                    ? `Produto atualizado, mas houve falha ao adicionar variante: ${error.message}`
+                    : error.message,
+            );
+            await loadProducts();
+        }
     } finally {
         saveButton.disabled = !brandsLoaded;
-        saveButton.textContent = isEditing
+        saveButton.textContent = editingProductId !== null
             ? "Salvar alterações"
             : "Salvar produto";
     }
@@ -738,6 +1218,92 @@ async function confirmProductDeletion() {
     }
 }
 
+function closeProductSyncModal() {
+    productSyncModal.hidden = true;
+    productSyncModal.setAttribute("aria-hidden", "true");
+    pendingSyncProduct = null;
+    confirmProductSyncButton.disabled = true;
+}
+
+async function openProductSyncPreview(product) {
+    pendingSyncProduct = product;
+    productSyncModal.hidden = false;
+    productSyncModal.setAttribute("aria-hidden", "false");
+    productSyncDescription.textContent =
+        `Validando "${product.name}" antes do envio...`;
+    productSyncIssues.replaceChildren();
+    confirmProductSyncButton.disabled = true;
+    confirmProductSyncButton.textContent = "Validando...";
+
+    try {
+        const preview = await apiRequest(
+            `/products/${product.id}/sync/preview`
+        );
+
+        productSyncDescription.textContent = preview.ready
+            ? "Dados validados. O produto será enviado como rascunho, sem publicação automática."
+            : "O produto ainda não pode ser enviado. Corrija os itens abaixo.";
+
+        if (preview.issues.length) {
+            preview.issues.forEach((issue) => {
+                const item = document.createElement("li");
+                item.textContent = issue;
+                productSyncIssues.append(item);
+            });
+        } else {
+            const item = document.createElement("li");
+            item.textContent = "Pronto para sincronização.";
+            productSyncIssues.append(item);
+        }
+
+        confirmProductSyncButton.disabled = !preview.ready;
+        confirmProductSyncButton.textContent = "Enviar para loja";
+    } catch (error) {
+        productSyncDescription.textContent =
+            "Não foi possível validar o produto.";
+        const item = document.createElement("li");
+        item.textContent = error.message;
+        productSyncIssues.append(item);
+        confirmProductSyncButton.disabled = true;
+        confirmProductSyncButton.textContent = "Envio indisponível";
+    }
+}
+
+async function confirmProductSync() {
+    if (!pendingSyncProduct || confirmProductSyncButton.disabled) {
+        return;
+    }
+
+    const product = pendingSyncProduct;
+    confirmProductSyncButton.disabled = true;
+    confirmProductSyncButton.textContent = "Enviando...";
+
+    try {
+        const result = await apiRequest(`/products/${product.id}/sync`, {
+            method: "POST",
+        });
+
+        closeProductSyncModal();
+        await loadProducts();
+
+        showFeedback(
+            dashboardFeedback,
+            result.message || "Produto registrado na fila de sincronização.",
+        );
+    } catch (error) {
+        productSyncDescription.textContent =
+            "Não foi possível registrar o envio.";
+        productSyncIssues.replaceChildren();
+
+        const item = document.createElement("li");
+        item.textContent = error.message;
+        productSyncIssues.append(item);
+
+        confirmProductSyncButton.textContent = "Tentar novamente";
+        confirmProductSyncButton.disabled = false;
+    }
+}
+
 productList.addEventListener("click", async (event) => {
     const button = event.target.closest("button[data-action]");
 
@@ -750,6 +1316,11 @@ productList.addEventListener("click", async (event) => {
     );
 
     if (!product) {
+        return;
+    }
+
+    if (button.dataset.action === "sync") {
+        await openProductSyncPreview(product);
         return;
     }
 
@@ -768,6 +1339,22 @@ confirmActionButton.addEventListener(
     confirmProductDeletion,
 );
 
+confirmProductSyncButton.addEventListener(
+    "click",
+    confirmProductSync,
+);
+
+cancelProductSyncButton.addEventListener(
+    "click",
+    closeProductSyncModal,
+);
+
+productSyncModal.addEventListener("click", (event) => {
+    if (event.target === productSyncModal) {
+        closeProductSyncModal();
+    }
+});
+
 cancelConfirmationButton.addEventListener(
     "click",
     closeProductConfirmation,
@@ -782,6 +1369,9 @@ confirmationOverlay.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !confirmationOverlay.hidden) {
         closeProductConfirmation();
+    }
+    if (event.key === "Escape" && !productSyncModal.hidden) {
+        closeProductSyncModal();
     }
 });
 
@@ -802,3 +1392,4 @@ logoutButton.addEventListener("click", async () => {
 
 loadProducts();
 loadBrands();
+loadCategories();

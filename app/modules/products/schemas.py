@@ -1,6 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
+from uuid import UUID
 
 from pydantic import (
     BaseModel,
@@ -13,6 +14,7 @@ from pydantic import (
 from app.modules.brands.schemas import BrandReference
 
 FulfillmentMode = Literal["OWN_STOCK", "SUPPLIER_DIRECT"]
+SizeSystem = Literal["BR", "US", "EU", "UK"]
 
 
 class ProductVariantCreate(BaseModel):
@@ -20,6 +22,7 @@ class ProductVariantCreate(BaseModel):
 
     sku: str = Field(min_length=1, max_length=64)
     size: str | None = Field(default=None, max_length=40)
+    size_system: SizeSystem | None = None
     color: str | None = Field(default=None, max_length=60)
     model: str | None = Field(default=None, max_length=120)
     price: Decimal | None = Field(default=None, ge=0)
@@ -126,6 +129,7 @@ class ProductVariantUpdate(BaseModel):
 
     sku: str | None = Field(default=None, min_length=1, max_length=64)
     size: str | None = Field(default=None, max_length=40)
+    size_system: SizeSystem | None = None
     color: str | None = Field(default=None, max_length=60)
     model: str | None = Field(default=None, max_length=120)
     price: Decimal | None = Field(default=None, ge=0)
@@ -190,6 +194,7 @@ class ProductVariantResponse(BaseModel):
     product_id: int
     sku: str
     size: str | None
+    size_system: SizeSystem | None
     color: str | None
     model: str | None
     price: Decimal | None
@@ -199,6 +204,19 @@ class ProductVariantResponse(BaseModel):
     is_active: bool
     created_at: datetime
     updated_at: datetime
+
+
+class ProductImageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    alt_text: str
+    sort_order: int
+    is_primary: bool
+    media_type: str
+    size_bytes: int
+    sha256: str
+
 
 
 class ProductResponse(BaseModel):
@@ -217,3 +235,12 @@ class ProductResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     variants: list[ProductVariantResponse]
+    images: list[ProductImageResponse] = Field(default_factory=list)
+
+
+class ProductImageUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    alt_text: str | None = Field(default=None, max_length=255)
+    sort_order: int | None = Field(default=None, ge=0)
+    is_primary: bool | None = None

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.modules.authentication.models import User
 from app.modules.authentication.security import hash_password
 from app.modules.brands.models import Brand
+from app.modules.catalog_sync.models import CatalogSyncOutboxEvent
 from app.modules.products.models import Product
 
 TEST_PASSWORD = "Test-password-2026!"
@@ -101,6 +102,18 @@ def test_create_brand_normalizes_name_and_slug(
     assert response.json()["slug"] == "calcados-sao-joao"
     assert response.json()["is_active"] is True
 
+    event = db_session.scalar(
+        select(CatalogSyncOutboxEvent).where(
+            CatalogSyncOutboxEvent.entity_type == "brand",
+            CatalogSyncOutboxEvent.source_id == "brand:1",
+        )
+    )
+    assert event is not None
+    assert event.status == "pending"
+    assert event.sequence_number == 1
+    assert event.payload["name"] == "Calçados São João"
+    assert event.payload["slug"] == "calcados-sao-joao"
+
 
 def test_brand_list_supports_search_and_active_filter(
     client: TestClient,
@@ -142,7 +155,7 @@ def test_get_brand_and_not_found(
     assert missing.status_code == 404
 
 
-def test_renaming_brand_keeps_identity_and_updates_slug(
+def test_renaming_brand_keeps_external_slug_stable(
     client: TestClient,
     db_session: Session,
 ) -> None:
@@ -159,7 +172,23 @@ def test_renaming_brand_keeps_identity_and_updates_slug(
     assert response.status_code == 200
     assert response.json()["id"] == brand_id
     assert response.json()["name"] == "Marca Renomeada"
-    assert response.json()["slug"] == "marca-renomeada"
+    assert response.json()["slug"] == "marca-exemplo"
+
+    events = list(
+        db_session.scalars(
+            select(CatalogSyncOutboxEvent)
+            .where(
+                CatalogSyncOutboxEvent.entity_type == "brand",
+                CatalogSyncOutboxEvent.source_id == f"brand:{brand_id}",
+            )
+            .order_by(CatalogSyncOutboxEvent.sequence_number)
+        ).all()
+    )
+
+    assert len(events) == 2
+    assert events[1].sequence_number == 2
+    assert events[1].payload["name"] == "Marca Renomeada"
+    assert events[1].payload["slug"] == "marca-exemplo"
 
 
 def test_duplicate_brand_slug_returns_conflict(
