@@ -4,6 +4,20 @@ Plataforma de gestão e comércio eletrônico em desenvolvimento, voltada inicia
 
 O Khoda combina ferramentas administrativas, gerenciamento operacional e um assistente inteligente para apoiar o planejamento e a tomada de decisões do negócio.
 
+## Demonstração visual
+
+### Tela de autenticação
+
+Acesso administrativo protegido por autenticação.
+
+![Tela de login do Khoda](docs/khoda-login.webp)
+
+### Painel administrativo
+
+Visão geral dos módulos de gestão disponíveis na plataforma.
+
+![Painel administrativo do Khoda](docs/khoda-dashboard.webp)
+
 ## Objetivos
 
 - Criar e administrar uma loja virtual própria.
