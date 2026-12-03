@@ -390,8 +390,6 @@ def delete_product(
     return product
 
 
-
-
 MAX_PRODUCT_IMAGES = 20
 MAX_IMAGE_UPLOAD_BATCH = 10
 ADMIN_STORAGE_CLIENT_CODE = "khoda-admin"
@@ -455,10 +453,13 @@ def upload_product_images(
         )
 
     current_images = list(product.images)
-    next_order = max(
-        (image.sort_order for image in current_images),
-        default=-1,
-    ) + 1
+    next_order = (
+        max(
+            (image.sort_order for image in current_images),
+            default=-1,
+        )
+        + 1
+    )
     has_primary = any(image.is_primary for image in current_images)
 
     uploaded_keys: list[str] = []
@@ -499,9 +500,7 @@ def upload_product_images(
                 (upload.filename or "").replace("\\", "/")
             ).stem
             alt_text = (
-                f"{product.name} - {original_name}"
-                if original_name
-                else product.name
+                f"{product.name} - {original_name}" if original_name else product.name
             )[:255]
 
             db.add(
@@ -743,9 +742,7 @@ def _get_product_for_sync(
     product = db.scalar(
         select(Product)
         .options(
-            selectinload(Product.variants).selectinload(
-                ProductVariant.supplier_offers
-            ),
+            selectinload(Product.variants).selectinload(ProductVariant.supplier_offers),
             selectinload(Product.brand_entity),
             selectinload(Product.category),
             selectinload(Product.images),
@@ -884,9 +881,7 @@ def enqueue_product_sync(
     latest = _latest_product_sync_event(db, product_id)
 
     if latest and latest.status in {"blocked", "reconciliation_required"}:
-        issues.append(
-            "A última sequência exige reconciliação antes de um novo envio."
-        )
+        issues.append("A última sequência exige reconciliação antes de um novo envio.")
 
     if issues or snapshot is None:
         raise HTTPException(

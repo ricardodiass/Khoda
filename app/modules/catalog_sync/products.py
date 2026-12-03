@@ -153,9 +153,7 @@ def build_product_snapshot(
                 variant.color.strip(),
             )
             if combination in seen_combinations:
-                issues.append(
-                    f"{prefix}: combinação de tamanho e cor duplicada."
-                )
+                issues.append(f"{prefix}: combinação de tamanho e cor duplicada.")
             seen_combinations.add(combination)
 
         if (

@@ -220,7 +220,6 @@ def test_dashboard_summary_returns_current_database_metrics(
     assert '<strong id="metric-available-stock">17</strong>' in dashboard_response.text
 
 
-
 def test_brands_page_redirects_unauthenticated_user(
     client: TestClient,
 ) -> None:
@@ -286,9 +285,7 @@ def test_brands_page_rejects_non_admin_user(
     response = client.get("/dashboard/brands")
 
     assert response.status_code == 403
-    assert response.json()["detail"] == (
-        "Acesso permitido somente a administradores."
-    )
+    assert response.json()["detail"] == ("Acesso permitido somente a administradores.")
 
 
 def test_suppliers_page_redirects_unauthenticated_user(

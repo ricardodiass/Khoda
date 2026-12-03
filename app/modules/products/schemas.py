@@ -218,7 +218,6 @@ class ProductImageResponse(BaseModel):
     sha256: str
 
 
-
 class ProductResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

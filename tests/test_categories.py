@@ -350,8 +350,7 @@ def test_create_subcategory(
     child_event = db_session.scalar(
         select(CatalogSyncOutboxEvent).where(
             CatalogSyncOutboxEvent.entity_type == "category",
-            CatalogSyncOutboxEvent.source_id
-            == f"category:{response.json()['id']}",
+            CatalogSyncOutboxEvent.source_id == f"category:{response.json()['id']}",
         )
     )
     assert child_event is not None

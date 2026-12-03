@@ -25,9 +25,7 @@ def normalize_product_image(content: bytes) -> bytes:
 
             with Image.open(io.BytesIO(content)) as original:
                 if original.format not in SUPPORTED_FORMATS:
-                    raise ValueError(
-                        "Formato não aceito. Envie JPEG, PNG ou WebP."
-                    )
+                    raise ValueError("Formato não aceito. Envie JPEG, PNG ou WebP.")
 
                 if getattr(original, "n_frames", 1) > 1:
                     raise ValueError(
@@ -36,24 +34,15 @@ def normalize_product_image(content: bytes) -> bytes:
 
                 width, height = original.size
 
-                if (
-                    width <= 0
-                    or height <= 0
-                    or width * height > MAX_IMAGE_PIXELS
-                ):
-                    raise ValueError(
-                        "A resolução da imagem excede o limite permitido."
-                    )
+                if width <= 0 or height <= 0 or width * height > MAX_IMAGE_PIXELS:
+                    raise ValueError("A resolução da imagem excede o limite permitido.")
 
                 oriented = ImageOps.exif_transpose(original)
                 has_alpha = (
-                    "A" in oriented.getbands()
-                    or "transparency" in original.info
+                    "A" in oriented.getbands() or "transparency" in original.info
                 )
 
-                normalized = oriented.convert(
-                    "RGBA" if has_alpha else "RGB"
-                )
+                normalized = oriented.convert("RGBA" if has_alpha else "RGB")
                 normalized.thumbnail(
                     (MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION),
                     Image.Resampling.LANCZOS,
@@ -84,8 +73,6 @@ def normalize_product_image(content: bytes) -> bytes:
         raise ValueError("Não foi possível processar a imagem.")
 
     if len(result) > MAX_PRODUCT_IMAGE_BYTES:
-        raise ValueError(
-            "A imagem convertida ultrapassou o limite de 10 MB."
-        )
+        raise ValueError("A imagem convertida ultrapassou o limite de 10 MB.")
 
     return result
