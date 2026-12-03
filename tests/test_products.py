@@ -685,9 +685,7 @@ def test_product_sync_preview_reports_missing_requirements(
     )
     assert created.status_code == 201
 
-    response = client.get(
-        f"/products/{created.json()['id']}/sync/preview"
-    )
+    response = client.get(f"/products/{created.json()['id']}/sync/preview")
 
     assert response.status_code == 200
     body = response.json()
@@ -831,8 +829,7 @@ def test_product_images_upload_convert_and_set_first_as_primary(
     assert listed_products.status_code == 200
 
     listed_product = next(
-        item for item in listed_products.json()
-        if item["id"] == product_id
+        item for item in listed_products.json() if item["id"] == product_id
     )
     assert len(listed_product["images"]) == 2
 

@@ -83,9 +83,7 @@ def get_product_image(storage_key: str):
         )
     except ClientError as error:
         error_code = str(error.response.get("Error", {}).get("Code", ""))
-        status_code = error.response.get("ResponseMetadata", {}).get(
-            "HTTPStatusCode"
-        )
+        status_code = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
 
         if error_code in {"404", "NoSuchKey", "NotFound"} or status_code == 404:
             raise ObjectStorageObjectNotFound(storage_key) from error

@@ -90,9 +90,7 @@ class Settings(BaseSettings):
             or parsed.fragment
             or parsed.path not in ("", "/")
         ):
-            raise ValueError(
-                "STOREFRONT_BASE_URL deve ser uma origem HTTPS válida."
-            )
+            raise ValueError("STOREFRONT_BASE_URL deve ser uma origem HTTPS válida.")
 
         return normalized
 
